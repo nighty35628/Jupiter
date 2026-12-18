@@ -239,6 +239,7 @@ import {
   checkDesktopUpdate,
 } from "../../desktop/update-check.js";
 import { appendDesktopAssistantFinalUsage } from "../../desktop/usage-log.js";
+import { createPreviewHost, registerWebPreview } from "../../desktop/web-preview.js";
 import {
   acquireComputerUse,
   acquireWorkspaceMutation,
@@ -421,6 +422,7 @@ type WebCommandMetadata = {
 };
 
 type InMessage = { tabId?: string; __web?: WebCommandMetadata } & (
+  | { cmd: "preview_url"; requestId: string; path: string; workspace: string; interactive: boolean }
   | {
       cmd: "android_activity" | "android_guarded_idle_stop";
       requestId: string;
@@ -1332,6 +1334,7 @@ type UpdateCheckEvent =
  *  block buffering) so every JSON line reaches Rust the moment it's
  *  produced, not whenever the next 8 KB flushes. */
 type EmittableEvent =
+  | { type: "$preview_url"; requestId: string; url?: string }
   | ScheduledTasksEvent
   | {
       type: "$shared_session_updated";
@@ -3407,6 +3410,7 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
   }
   installDesktopCrashGuards();
 
+  const previews = desktopIntegrationsAllowed ? createPreviewHost() : undefined;
   const tabs = new Map<string, Tab>();
   const scheduledExecutor = createScheduledExecutor();
   const remoteSchedulingAllowed =
@@ -5583,7 +5587,11 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
       budgetUsd: opts.budgetUsd,
       toolset: null,
       system: "",
-      runtimeIdentity: androidRuntimeIdentity(),
+      runtimeIdentity:
+        androidRuntimeIdentity() ??
+        (desktopIntegrationsAllowed
+          ? "For a requested webpage, dashboard or visual card, create a self-contained HTML file and call present_preview after writing it. Use the in-app preview unless an external browser was explicitly requested."
+          : undefined),
       runtime: null,
       unconfiguredSkeleton: trustedAndroid && !loadApiKey(),
       computerUse: null,
@@ -5684,6 +5692,7 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
       subagentSink: tab.subagentSink,
     });
     tab.toolset = toolset;
+    if (desktopIntegrationsAllowed) registerWebPreview(tab.toolset.tools, tab.rootDir);
     installDesktopEditInterceptor(tab);
     tab.system = codeSystemPrompt(tab.rootDir, {
       systemAppend: tab.runtimeIdentity,
@@ -6482,6 +6491,7 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
       onJobsChanged: () => emitJobs(),
       subagentSink: tab.subagentSink,
     });
+    if (desktopIntegrationsAllowed) registerWebPreview(tab.toolset.tools, tab.rootDir);
     installDesktopEditInterceptor(tab);
     tab.system = codeSystemPrompt(target, {
       systemAppend: tab.runtimeIdentity,
@@ -9559,6 +9569,16 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
         classifyNaturalCommand:
           !msg.imagePaths?.length && !msg.planOneShot && !msg.text.trim().startsWith("/"),
       });
+    }
+    if (msg.cmd === "preview_url") {
+      const url =
+        previews && !msg.__web
+          ? await previews
+              .open(tab.rootDir, msg.path, msg.workspace, msg.interactive === true)
+              .catch(() => undefined)
+          : undefined;
+      emit({ type: "$preview_url", requestId: msg.requestId, url }, tab.id);
+      return;
     }
     if (msg.cmd === "attachment_import") {
       try {

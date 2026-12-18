@@ -23,3 +23,6 @@ export const StopCircle = vi.fn(() => null);
 export const Mic = vi.fn(() => null);
 export const Trash2 = vi.fn(() => null);
 export const Undo2 = vi.fn(() => null);
+export const Globe = vi.fn(() => null);
+export const ArrowUpRight = vi.fn(() => null);
+export const RefreshCw = vi.fn(() => null);
