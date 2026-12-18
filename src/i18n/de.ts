@@ -1328,8 +1328,10 @@ export const de: TranslationSchema = {
       fetchUsage:
         "Abruf: {engine}. /search-engine fetch legacy|http|ollama|deepseek (Remote-Abruf sendet URLs an diesen Dienst)",
       fetchConfirmed: "Abruf-Engine: {engine}",
+      nativeModelRequired:
+        "Verbinde das offizielle DeepSeek-Modell in den Modelleinstellungen und führe /search-engine deepseek-native ohne Schlüssel aus.",
       usageDeepSeekNative:
-        "  /search-engine deepseek-native     native DeepSeek-Suche nutzen (experimentell; voller Modellaufruf wird berechnet)",
+        "  /search-engine deepseek-native     DeepSeek Web Tools — Verwendet den DeepSeek-Schlüssel des aktuellen Modells. Suchtokens zählen zur Sitzung.",
       alias: "Alias: /se",
       searxngInfo:
         "SearXNG ist eine selbst gehostete Metasuchmaschine (https://github.com/searxng/searxng).",

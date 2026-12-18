@@ -128,7 +128,7 @@ Type `/` mid-chat to open the picker. Aliases shown in parentheses. Code-mode-on
 |---|---|
 | `/pro [off]` | Arm v4-pro for the NEXT turn only |
 | `/budget [usd\|off]` | Session USD cap |
-| `/search-engine <bing\|bing-intl\|searxng\|metaso\|baidu\|tavily\|perplexity\|exa\|brave\|ollama>` (`/se`) | Switch web search backend |
+| `/search-engine <deepseek-native\|bing\|bing-intl\|searxng\|metaso\|baidu\|tavily\|perplexity\|exa\|brave\|ollama\|deepseek>` (`/se`) | Switch web search backend. DeepSeek Web Tools (default) uses the current official DeepSeek model connection. Its input and output tokens are included in session totals. The separate search key applies only to the direct Search/Fetch API. |
 | `/hooks [reload]` | List / reload hooks |
 | `/permissions [list\|add\|remove\|clear]` | Edit shell allowlist |
 | `/dashboard [stop]` | Launch / stop the embedded web dashboard |

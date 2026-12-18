@@ -506,7 +506,7 @@ describe("direct DeepSeek Search/Fetch", () => {
 
   it("roundtrips independent modes through config and the settings API without changing defaults", async () => {
     writeConfig({}, configPath);
-    expect(webSearchEngine(configPath)).toBe("bing");
+    expect(webSearchEngine(configPath)).toBe("deepseek-native");
     expect(webFetchEngine(configPath)).toBe("legacy");
     const ctx = {
       configPath,

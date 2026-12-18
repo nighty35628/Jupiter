@@ -440,8 +440,9 @@ export const zhCN: TranslationSchema = {
     },
     "search-engine": {
       description:
-        "切换网络搜索后端 — bing（默认，国内裸 IP 直连）、bing-intl（国际版索引）、searxng（自托管）、metaso（每日 100 次）、baidu（百度 AI Search，官方文档写有每月 1500 次免费额度）、tavily（每月 1000 次免费）、perplexity（AI 直接回答）、exa（AI 直接回答）、brave（独立索引）或 ollama（Ollama 云端搜索）",
-      argsHint: "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama> [<key>]",
+        "切换网络搜索后端 — DeepSeek Web Tools（默认，与对话共用密钥和 Token 统计）、bing、bing-intl（国际版索引）、searxng（自托管）、metaso（每日 100 次）、baidu（百度 AI Search，官方文档写有每月 1500 次免费额度）、tavily（每月 1000 次免费）、perplexity（AI 直接回答）、exa（AI 直接回答）、brave（独立索引）、ollama（Ollama 云端搜索）或 DeepSeek Search API",
+      argsHint:
+        "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama|deepseek|deepseek-native>",
     },
   },
   wizard: {
@@ -1271,7 +1272,7 @@ export const zhCN: TranslationSchema = {
       currentEngine: "当前网页搜索引擎：{engine}",
       endpoint: "SearXNG 端点：{url}",
       usageHeader: "用法：",
-      usageBing: "  /search-engine bing              使用 Bing（默认，国内裸 IP 直连，无需代理）",
+      usageBing: "  /search-engine bing              使用 Bing（国内裸 IP 直连，无需代理）",
       usageBingIntl:
         "  /search-engine bing-intl          使用 Bing 国际版（www.bing.com，可搜 GitHub/Wikipedia/Stack Overflow）",
       usageSearxng: "  /search-engine searxng            使用 SearXNG 默认端点",
@@ -1294,8 +1295,10 @@ export const zhCN: TranslationSchema = {
       fetchUsage:
         "抓取：{engine}。/search-engine fetch legacy|http|ollama|deepseek（远程抓取会将 URL 发送给该服务）",
       fetchConfirmed: "抓取引擎：{engine}",
+      nativeModelRequired:
+        "请先在模型设置中连接 DeepSeek 官方接口，再执行 /search-engine deepseek-native。无需单独输入搜索密钥。",
       usageDeepSeekNative:
-        "  /search-engine deepseek-native     使用 DeepSeek 原生搜索（实验；按完整模型调用计费）",
+        "  /search-engine deepseek-native     DeepSeek Web Tools — 自动使用当前对话的 DeepSeek 密钥，搜索消耗的 Token 计入本次会话。",
       alias: "别名：/se",
       searxngInfo: "SearXNG 是一个自托管的元搜索引擎（https://github.com/searxng/searxng）。",
       searxngInstall: "安装命令：  docker run -d -p 8080:8080 searxng/searxng",

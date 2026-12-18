@@ -154,7 +154,7 @@
 
     "ws.title": "Web search",
     "ws.body1":
-      "<code>web_search</code> + <code>web_fetch</code> ship in the box. Default backend is <strong>Bing</strong> (works from CN without proxy); switch to <strong>Baidu AI Search</strong> when you want Baidu Cloud Qianfan's official search API. You can also use self-hosted <strong>SearXNG</strong>, <strong>Metaso</strong>, or other API engines.",
+      "<code>web_search</code> + <code>web_fetch</code> ship in the box. The default backend is <strong>DeepSeek Web Tools</strong>. Web Tools uses the official DeepSeek model connection. Its input and output tokens count toward session totals. You can switch to <strong>Baidu AI Search</strong>, self-hosted <strong>SearXNG</strong>, <strong>Metaso</strong>, or other API engines.",
     "ws.body.json": "Equivalent <code>config.json</code>:",
     "ws.body.start": "Start a local SearXNG:",
     "ws.body.metaso": "Or for Metaso:",
@@ -329,7 +329,7 @@
 
     "ws.title": "Web 搜索",
     "ws.body1":
-      "<code>web_search</code> + <code>web_fetch</code> 开箱即用。默认走 <strong>Bing</strong>（国内裸 IP 直连）；需要百度智能云千帆官方搜索 API 时可切到 <strong>百度 AI Search</strong>。也可以使用自托管 <strong>SearXNG</strong>、<strong>Metaso</strong> 或其他 API 引擎。",
+      "<code>web_search</code> + <code>web_fetch</code> 开箱即用。默认使用 <strong>DeepSeek Web Tools</strong>，自动复用当前对话的官方 DeepSeek 密钥。搜索的输入和输出 Token 均计入本次会话。也可以切换到 <strong>百度 AI Search</strong>、自托管 <strong>SearXNG</strong>、<strong>Metaso</strong> 或其他 API 引擎。",
     "ws.body.json": "等价的 <code>config.json</code>：",
     "ws.body.start": "本机起一个 SearXNG：",
     "ws.body.metaso": "或使用 Metaso：",

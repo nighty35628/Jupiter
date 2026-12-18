@@ -79,12 +79,26 @@ async function render(settings: object) {
 describe("independent web engine settings controls", () => {
   it("preserves defaults and submits the selected engine only", async () => {
     const { onSave, selects } = await render({});
-    expect(selects.map((select) => select.props.value)).toEqual(["bing", "legacy"]);
+    expect(selects.map((select) => select.props.value)).toEqual(["deepseek-native", "legacy"]);
     await act(() => selects[0]!.props.onChange({ target: { value: "deepseek" } }));
     expect(onSave).toHaveBeenLastCalledWith({ webSearchEngine: "deepseek" });
     await act(() => selects[1]!.props.onChange({ target: { value: "http" } }));
     expect(onSave).toHaveBeenLastCalledWith({ webFetchEngine: "http" });
   });
+
+  it.each(["ready_reusing_main_key", "unsupported_endpoint", "unavailable", "last_request_failed"])(
+    "never asks for a Web Tools key in state %s",
+    async (state) => {
+      await render({
+        webSearchEngine: "deepseek-native",
+        webSearchApiKeys: { deepseekNative: "legacy-prefix" },
+        deepseekNativeCredentialStatus: { state, message: "error" },
+      });
+      expect(root!.root.findAllByType("input")).toHaveLength(0);
+      expect(root!.root.findAllByType("a")).toHaveLength(0);
+      expect(JSON.stringify(root!.toJSON())).not.toContain("legacy-prefix");
+    },
+  );
 
   it("keeps direct search and HTTP Fetch selected after refresh", async () => {
     const { selects } = await render({ webSearchEngine: "deepseek", webFetchEngine: "http" });

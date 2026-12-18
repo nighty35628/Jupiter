@@ -200,7 +200,7 @@
   "reasoningEffort": "high",          <span class="hash"># <span data-i18n="cfg.k.effort">high | max</span></span>
   "theme": "auto",                    <span class="hash"># <span data-i18n="cfg.k.theme">light | dark | auto</span></span>
   "search": false,                    <span class="hash"># <span data-i18n="cfg.k.search">enable web_search/web_fetch tools</span></span>
-  "webSearchEngine": "bing",          <span class="hash"># <span data-i18n="cfg.k.engine">bing | baidu | searxng | metaso | ...</span></span>
+  "webSearchEngine": "deepseek-native", <span class="hash"># <span data-i18n="cfg.k.engine">deepseek-native | bing | baidu | searxng | metaso | ...</span></span>
   "webSearchEndpoint": "http://localhost:8080",
   "mcp": [],                          <span class="hash"># <span data-i18n="cfg.k.mcp">MCP server specs (legacy string format)</span></span>
   "mcpServers": {},                   <span class="hash"># <span data-i18n="cfg.k.mcpsrv">MCP server objects (canonical format)</span></span>
@@ -620,13 +620,13 @@ created: 2026-05-09
           <section id="search">
             <h2 data-i18n="ws.title">Web search</h2>
             <p data-i18n="ws.body1">
-              <code>web_search</code> + <code>web_fetch</code> ship in the box. Default
-              backend is <strong>Bing</strong> (works from CN without proxy); switch to
-              <strong>Baidu AI Search</strong> when you want Baidu Cloud Qianfan's official
-              search API. You can also use self-hosted <strong>SearXNG</strong>,
+              <code>web_search</code> + <code>web_fetch</code> ship in the box. The default
+              backend is <strong>DeepSeek Web Tools</strong>. Web Tools uses the official DeepSeek model connection. Its input and output tokens count toward session totals. You can switch to
+              <strong>Baidu AI Search</strong>, self-hosted <strong>SearXNG</strong>,
               <strong>Metaso</strong>, or other API engines.
             </p>
-            <pre class="code"><code>/search-engine bing
+            <pre class="code"><code>/search-engine deepseek-native
+/search-engine bing
 /search-engine searxng                       <span class="hash"># http://localhost:8080</span>
 /search-engine searxng http://192.168.1.5:8888
 /search-engine metaso

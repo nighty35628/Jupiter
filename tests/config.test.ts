@@ -978,18 +978,18 @@ describe("config", () => {
       }
     });
 
-    it("defaults to bing when unset or unknown", () => {
-      expect(webSearchEngine(path)).toBe("bing");
+    it("defaults to DeepSeek native Web Tools when unset or unknown", () => {
+      expect(webSearchEngine(path)).toBe("deepseek-native");
       writeConfig({ webSearchEngine: "garbage" as unknown as "bing" }, path);
-      expect(webSearchEngine(path)).toBe("bing");
+      expect(webSearchEngine(path)).toBe("deepseek-native");
     });
 
-    it('legacy "mojeek" config value reads back as bing (read-only migration)', () => {
-      // Old configs predating the bing-default swap still have "mojeek" on disk.
-      // Loader maps unknown values to bing; user's config file isn't rewritten,
+    it('legacy "mojeek" config value reads back as DeepSeek native (read-only migration)', () => {
+      // Old configs can contain removed engines. The loader maps unknown values
+      // to the current default, and the user's config file isn't rewritten,
       // so an explicit `/search-engine mojeek` later still rejects loudly.
       writeConfig({ webSearchEngine: "mojeek" as unknown as "bing" }, path);
-      expect(webSearchEngine(path)).toBe("bing");
+      expect(webSearchEngine(path)).toBe("deepseek-native");
     });
   });
 

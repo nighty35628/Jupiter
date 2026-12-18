@@ -279,7 +279,7 @@ export interface JupiterConfig {
   session?: string | null;
   setupCompleted?: boolean;
   search?: boolean;
-  /** Web search engine backend: "bing" (default, scrapes cn.bing.com), "bing-intl" (www.bing.com, indexes international sites), "searxng" (self-hosted SearXNG), "metaso" (Metaso API), "baidu" (Baidu AI Search API), "tavily" (LLM-friendly API, free tier), "perplexity" (Perplexity AI), "exa" (Exa API), "brave" (Brave Search API), or "ollama" (Ollama cloud web search). */
+  /** Web search engine backend. DeepSeek native Web Tools are used when unset. */
   webSearchEngine?: WebSearchEngine;
   webFetchEngine?: WebFetchEngine;
   /** Base URL for SearXNG instance (default http://localhost:8080). */
@@ -298,7 +298,7 @@ export interface JupiterConfig {
   ollamaApiKey?: string;
   /** Brave Search API key. Falls back to BRAVE_SEARCH_API_KEY env var. Free 2000/mo signup at https://brave.com/search/api/ */
   braveApiKey?: string;
-  /** Dedicated key for DeepSeek native search. Falls back to DEEPSEEK_SEARCH_API_KEY. */
+  /** Optional key for the direct DeepSeek Search/Fetch service only. Web Tools uses the model client. */
   deepseekSearchApiKey?: string;
 
   /** TUI mouse-wheel scrolling via SGR mouse tracking. Default true. Set false to fall back to native terminal drag-select for copy (then wheel is terminal-dependent — most terminals translate wheel→arrow in alt-screen, some don't). */
@@ -560,14 +560,23 @@ export function resolveDeepSeekSearchCredential(
     return { state: "ready_with_dedicated_key", apiKey: dedicated, source: "dedicated" };
   }
 
-  const endpoint = loadEndpoint(path);
-  if (!isStrictOfficialDeepSeekEndpoint(endpoint.baseUrl)) {
-    return { state: "needs_dedicated_key" };
-  }
-  if (endpoint.apiKey) {
-    return { state: "ready_reusing_main_key", apiKey: endpoint.apiKey, source: "main" };
-  }
-  return { state: "unavailable" };
+  const main = resolveDeepSeekNativeCredential(path);
+  return main.state === "unsupported_endpoint" ? { state: "needs_dedicated_key" } : main;
+}
+
+export type DeepSeekNativeCredential =
+  | { state: "ready_reusing_main_key"; apiKey: string; source: "main" }
+  | { state: "unsupported_endpoint"; apiKey?: never; source?: never }
+  | { state: "unavailable"; apiKey?: never; source?: never };
+
+/** Web Tools is a model call. Only the direct Search/Fetch service accepts a separate key. */
+export function resolveDeepSeekNativeCredential(
+  path: string = defaultConfigPath(),
+  endpoint: ResolvedEndpoint = loadEndpoint(path),
+): DeepSeekNativeCredential {
+  if (!isStrictOfficialDeepSeekEndpoint(endpoint.baseUrl)) return { state: "unsupported_endpoint" };
+  if (!endpoint.apiKey?.trim()) return { state: "unavailable" };
+  return { state: "ready_reusing_main_key", apiKey: endpoint.apiKey, source: "main" };
 }
 
 const DEFAULT_OLLAMA_URL = "http://localhost:11434";
@@ -1454,6 +1463,7 @@ export function loadJavaSourceEnabled(path: string = defaultConfigPath()): boole
 
 export function webSearchEngine(path: string = defaultConfigPath()): WebSearchEngine {
   const cfg = readConfig(path).webSearchEngine;
+  if (cfg === "bing") return "bing";
   if (cfg === "bing-intl") return "bing-intl";
   if (cfg === "searxng") return "searxng";
   if (cfg === "metaso") return "metaso";
@@ -1465,10 +1475,9 @@ export function webSearchEngine(path: string = defaultConfigPath()): WebSearchEn
   if (cfg === "ollama") return "ollama";
   if (cfg === "deepseek") return "deepseek";
   if (cfg === "deepseek-native") return "deepseek-native";
-  // Any other value (including legacy "mojeek" from configs predating the
-  // engine swap) falls through to bing. Read-only — we never rewrite the
-  // user's config, so `/search-engine mojeek` later still rejects loudly.
-  return "bing";
+  // Any other value, including legacy engines from older configs, falls
+  // through to the current DeepSeek server-side Web Tools default.
+  return "deepseek-native";
 }
 
 export function webSearchEndpoint(path: string = defaultConfigPath()): string {
