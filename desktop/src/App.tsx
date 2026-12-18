@@ -25,7 +25,6 @@ import { createPortal } from "react-dom";
 import type { WebFetchEngine, WebSearchEngine } from "../../src/tools/web-config";
 import { CommandPalette, Toast, buildCommands, useCommandPalette } from "./CommandPalette";
 import { WorkspaceProvider } from "./Markdown";
-import { type PendingPrompt, recoverUnacceptedPrompt } from "./abort-draft";
 import { DESKTOP_CLI_SLASH_COMMANDS, isKnownDesktopCliSlash, parseDesktopSlash } from "./cli-slash";
 import {
   installRendererDiagnostics,
@@ -266,6 +265,7 @@ import { importImage, useImageDraft } from "./ui/image-attachments";
 import { cancelSpeechDraft, useSpeechDraft } from "./speech/use-speech-draft";
 import {
   acknowledgeImageSubmission,
+  bindPromptRecovery,
   conversationDraftKey,
   handoffImageDraft,
   imageSubmissionId,
@@ -3045,7 +3045,7 @@ type TabRuntimeSnapshot = {
 };
 
 type TabRuntimeControls = {
-  clearAbortDraft: () => void;
+  clearAbortDraft: (clientId?: string) => void;
   finishPrompt: (unacceptedClientId?: string) => void;
   openSettingsCard: () => void;
   openSettingsPage: (page?: SettingsPageId) => void;
@@ -3317,19 +3317,21 @@ function TabRuntimeInner({
   const pendingApprovalResponsesRef = useRef<Set<string>>(new Set());
   const wasBusyRef = useRef(false);
   const busyStartedAtRef = useRef<number | null>(null);
-  const abortDraftRef = useRef<PendingPrompt | null>(null);
+  const abortDraftRef = useRef<ReturnType<typeof bindPromptRecovery> | null>(null);
   const checkedImageRecovery = useRef(new Set<string>());
-  const clearAbortDraft = useCallback(() => {
+  const clearAbortDraft = useCallback((clientId?: string) => {
+    if (clientId && abortDraftRef.current?.clientId !== clientId) return;
     abortDraftRef.current = null;
   }, []);
   const finishPrompt = useCallback((unacceptedClientId?: string) => {
     const pending = abortDraftRef.current;
-    if (!pending || (unacceptedClientId && pending.clientId !== unacceptedClientId)) return;
+    if (unacceptedClientId && pending?.clientId !== unacceptedClientId) {
+      acknowledgeImageSubmission(unacceptedClientId);
+      return;
+    }
     clearAbortDraft();
-    if (!unacceptedClientId) return;
-    const recovered = recoverUnacceptedPrompt(readImageDraft(draftKey), pending, unacceptedClientId);
-    if (recovered) writeImageDraft(draftKey, (current) => ({ ...current, ...recovered }));
-  }, [clearAbortDraft, draftKey]);
+    if (unacceptedClientId) pending?.restore(unacceptedClientId);
+  }, [clearAbortDraft]);
   useEffect(() => {
     if (!state.ready || !draftStorageReady || checkedImageRecovery.current.has(draftKey)) return;
     checkedImageRecovery.current.add(draftKey);
@@ -3601,32 +3603,29 @@ function TabRuntimeInner({
       cmd: OutgoingCommand,
       opts: { clientId: string; restoreDraft?: string; restoreImages?: ImageAttachment[] },
     ): void => {
-      if (cmd.cmd === "user_input" || cmd.cmd === "ask_light") {
+      const prompt = {
+        clientId: opts.clientId,
+        text: opts.restoreDraft ?? "",
+        attachments: opts.restoreImages,
+      };
+      const recovery = bindPromptRecovery(draftKey, prompt);
+      const isPrompt = cmd.cmd === "user_input" || cmd.cmd === "ask_light";
+      if (isPrompt) {
         rememberImageSubmission(
           draftKey,
           opts.clientId,
           { text: opts.restoreDraft ?? cmd.text, attachments: opts.restoreImages },
           { ask: cmd.cmd === "ask_light", plan: cmd.cmd === "user_input" && cmd.planOneShot },
         );
-        abortDraftRef.current = {
-          clientId: opts.clientId,
-          text: opts.restoreDraft ?? cmd.text,
-          attachments: opts.restoreImages,
-        };
+        abortDraftRef.current = recovery;
       }
-      const pending = sendRpc(cmd);
-      void pending.catch((failure) => {
+      void sendRpc(cmd).catch((failure) => {
         if (!isDefinitelyUnsent(failure)) return;
+        if (isPrompt && abortDraftRef.current !== recovery) return;
         optimisticBusyRef.current = false;
-        if (abortDraftRef.current?.clientId === opts.clientId) clearAbortDraft();
-        acknowledgeImageSubmission(opts.clientId);
         dispatch({ t: "rpc_not_sent", clientId: opts.clientId });
-        if (opts.restoreDraft !== undefined || opts.restoreImages?.length) {
-          writeImageDraft(draftKey, (current) => {
-            if (current.text || current.attachments?.length) return current;
-            return { ...current, text: opts.restoreDraft ?? "", attachments: opts.restoreImages };
-          });
-        }
+        clearAbortDraft(opts.clientId);
+        recovery.restore(opts.clientId);
       });
     },
     [clearAbortDraft, sendRpc, draftKey],
@@ -3982,7 +3981,7 @@ function TabRuntimeInner({
     [sendRpc],
   );
   const newChat = useCallback(() => {
-    clearAbortDraft();
+    if (!isTabBusy()) clearAbortDraft();
     setOneShotPlanArmed(false);
     setAskArmed(false);
     sendRpc({ cmd: "new_chat", openInNewTab: isTabBusy() });
@@ -6248,10 +6247,7 @@ function TabRuntimeInner({
               onSideChatSend={sendSideChat}
               visible={bottomCollapsed ? !ctxCollapsed && !contextInfoOpen : !bottomCollapsed}
               placement={bottomCollapsed ? "side" : "bottom"}
-              onOpenSubagent={(name) => {
-                clearAbortDraft();
-                openSubagentSidebarTab(name);
-              }}
+              onOpenSubagent={openSubagentSidebarTab}
               onReadMemory={(path) => sendRpc({ cmd: "memory_read", path })}
               onSourceSearch={searchLibrarySources}
               onAddLibrarySource={addLibrarySource}
@@ -6279,10 +6275,7 @@ function TabRuntimeInner({
                 filePreview.target?.path ??
                 null
               }
-              onOpenSubagent={(name) => {
-                clearAbortDraft();
-                openSubagentSidebarTab(name);
-              }}
+              onOpenSubagent={openSubagentSidebarTab}
               onReadMemory={(path) => sendRpc({ cmd: "memory_read", path })}
               onPreviewFile={previewFile}
             />
@@ -7777,7 +7770,10 @@ export function App() {
         listen<{ data: string }>("rpc:event", (e) => {
           try {
             const ev = JSON.parse(e.payload.data) as IncomingEvent;
-            if (ev.type === "user.message" && ev.clientId) acknowledgeImageSubmission(ev.clientId);
+            if (ev.type === "user.message" && ev.clientId) {
+              if (ev.tabId) runtimeControlsRef.current.get(ev.tabId)?.clearAbortDraft(ev.clientId);
+              acknowledgeImageSubmission(ev.clientId);
+            }
             if (ev.type === "$session_loaded" || ev.type === "$session_reconciled") {
               for (const message of ev.messages)
                 if (message.kind === "user" && message.clientId)
@@ -7787,8 +7783,9 @@ export function App() {
             const tabId = ev.tabId;
 
             if (ev.type === "$turn_complete" && tabId) {
-              if (ev.unacceptedClientId) acknowledgeImageSubmission(ev.unacceptedClientId);
-              runtimeControlsRef.current.get(tabId)?.finishPrompt(ev.unacceptedClientId);
+              const controls = runtimeControlsRef.current.get(tabId);
+              if (controls) controls.finishPrompt(ev.unacceptedClientId);
+              else if (ev.unacceptedClientId) acknowledgeImageSubmission(ev.unacceptedClientId);
             }
 
             if (ev.type === "$update_check") {
@@ -8321,7 +8318,7 @@ export function App() {
             workspaceDir={activeWorkspaceDir}
             recentWorkspaces={activeRecentWorkspaces}
             onNewChat={(workspaceDir) => {
-              runtimeControlsRef.current.get(activeTabId)?.clearAbortDraft();
+              if (!activeBusy) runtimeControlsRef.current.get(activeTabId)?.clearAbortDraft();
               sendRpcToTab(activeTabId, {
                 cmd: "new_chat",
                 workspaceDir,
@@ -8330,7 +8327,7 @@ export function App() {
               closeWebDrawers();
             }}
             onLoadSession={(name) => {
-              runtimeControlsRef.current.get(activeTabId)?.clearAbortDraft();
+              if (!activeBusy) runtimeControlsRef.current.get(activeTabId)?.clearAbortDraft();
               sessionLoadRequestIdRef.current += 1;
               const requestId = `load-${activeTabId}-${sessionLoadRequestIdRef.current}`;
               if (!activeBusy) {

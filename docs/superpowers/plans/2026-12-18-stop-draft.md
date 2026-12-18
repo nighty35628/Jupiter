@@ -9,3 +9,10 @@
 - [ ] Obtain user acceptance before opening a pull request.
 
 The desktop test showed a blank transcript until the window was resized. Both turns persisted and appeared after resizing. Track layout separately from stop behavior.
+
+## Cross-tab regression
+
+- [x] Reproduce against da018d8 using the new App streaming test. Opening another chat before preflight rejection left both composers empty.
+- [x] Bind definite transport failure and unaccepted cancellation to the submission's draft. Verify the inactive tab recovers the prompt and the visible tab stays empty.
+- [x] Cover reuse of temporary tab keys, duplicate responses, pending image replacement and queue preservation. Rebuild the desktop renderer.
+- [x] Full verification with five test workers passed 6,559 tests with 11 skipped. The cross-tab scenario used simulated RPC events.

@@ -2115,6 +2115,30 @@ describe("App streaming events", () => {
     await waitFor(() => expect(input().value).toBe(expected));
   });
 
+  it("keeps an unaccepted prompt in the original tab when new chat opens another tab", async () => {
+    render(<App />);
+    await waitFor(() => expect(tauri.listeners.has("rpc:event")).toBe(true));
+    const tabId = "tab-stop-original";
+    await emitBootstrap(tabId);
+    const input = () => within(visibleMain()).getByPlaceholderText(
+      "Ask the agent / describe a task…",
+    ) as HTMLTextAreaElement;
+    fireEvent.change(input(), { target: { value: "original pending" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    const sent = () => sentRpcCommands().find((cmd) => cmd.cmd === "user_input");
+    await waitFor(() => expect(sent()?.clientId).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /New chat/i }));
+    await waitFor(() => expect(sentRpcCommands()).toContainEqual(
+      expect.objectContaining({ cmd: "new_chat", openInNewTab: true }),
+    ));
+    await emitBootstrap("tab-stop-other");
+    await emitRpc({ type: "$turn_complete", tabId, unacceptedClientId: sent()!.clientId });
+    expect(input().value).toBe("");
+    expect(screen.getAllByPlaceholderText("Ask the agent / describe a task…").map(
+      (el) => (el as HTMLTextAreaElement).value,
+    )).toContain("original pending");
+  });
+
   it("aborts the current turn and sends the selected queued prompt when jumping ahead", async () => {
     render(<App />);
 
