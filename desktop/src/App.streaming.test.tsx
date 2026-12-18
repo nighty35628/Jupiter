@@ -2090,6 +2090,31 @@ describe("App streaming events", () => {
     ).toBe(false);
   });
 
+  it.each([
+    ["accepted", false, "", ""],
+    ["preflight", true, "", "original prompt"],
+    ["new draft", true, "next question", "next question"],
+    ["accepted with draft", false, "next question", "next question"],
+  ] as const)("stops without immediate composer rollback: %s", async (_, rejected, next, expected) => {
+    render(<App />);
+    await waitFor(() => expect(tauri.listeners.has("rpc:event")).toBe(true));
+    const tabId = "tab-stop";
+    await emitBootstrap(tabId);
+    const input = () => screen.getByPlaceholderText("Ask the agent / describe a task…") as HTMLTextAreaElement;
+    fireEvent.change(input(), { target: { value: "original prompt" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    const sent = () => sentRpcCommands().find((cmd) => cmd.cmd === "user_input");
+    await waitFor(() => expect(sent()?.clientId).toBeTruthy());
+    const clientId = sent()!.clientId;
+    if (!rejected) await emitRpc({ type: "user.message", tabId, text: "original prompt", clientId });
+    if (next) fireEvent.change(input(), { target: { value: next } });
+    fireEvent.click(await screen.findByTitle("stop"));
+    await waitFor(() => expect(sentRpcCommands().some((cmd) => cmd.cmd === "abort")).toBe(true));
+    expect(input().value).toBe(next);
+    await emitRpc({ type: "$turn_complete", tabId, unacceptedClientId: rejected ? clientId : undefined });
+    await waitFor(() => expect(input().value).toBe(expected));
+  });
+
   it("aborts the current turn and sends the selected queued prompt when jumping ahead", async () => {
     render(<App />);
 

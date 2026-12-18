@@ -25,7 +25,7 @@ import { createPortal } from "react-dom";
 import type { WebFetchEngine, WebSearchEngine } from "../../src/tools/web-config";
 import { CommandPalette, Toast, buildCommands, useCommandPalette } from "./CommandPalette";
 import { WorkspaceProvider } from "./Markdown";
-import { type AbortDraftSource, nextAbortDraftCandidate, restoreAbortedDraft } from "./abort-draft";
+import { type PendingPrompt, recoverUnacceptedPrompt } from "./abort-draft";
 import { DESKTOP_CLI_SLASH_COMMANDS, isKnownDesktopCliSlash, parseDesktopSlash } from "./cli-slash";
 import {
   installRendererDiagnostics,
@@ -2008,7 +2008,7 @@ function applyIncomingRaw(state: State, ev: IncomingEvent): State {
       return {
         ...state,
         messages: state.messages.filter((message) =>
-          !(message.kind === "user" && message.clientId === ev.unacceptedClientId),
+          !(ev.unacceptedClientId && message.kind === "user" && message.clientId === ev.unacceptedClientId),
         ).map((message) =>
           message.kind === "assistant" &&
           message.segments.some((segment) => segment.kind === "compaction" && segment.pending)
@@ -3046,6 +3046,7 @@ type TabRuntimeSnapshot = {
 
 type TabRuntimeControls = {
   clearAbortDraft: () => void;
+  finishPrompt: (unacceptedClientId?: string) => void;
   openSettingsCard: () => void;
   openSettingsPage: (page?: SettingsPageId) => void;
   openCommandPalette: () => void;
@@ -3316,15 +3317,19 @@ function TabRuntimeInner({
   const pendingApprovalResponsesRef = useRef<Set<string>>(new Set());
   const wasBusyRef = useRef(false);
   const busyStartedAtRef = useRef<number | null>(null);
-  const abortDraftRef = useRef<string | null>(null);
-  const abortImagesRef = useRef<ImageAttachment[]>([]);
+  const abortDraftRef = useRef<PendingPrompt | null>(null);
   const checkedImageRecovery = useRef(new Set<string>());
   const clearAbortDraft = useCallback(() => {
-    abortImagesRef.current = [];
-    abortDraftRef.current = nextAbortDraftCandidate(abortDraftRef.current, {
-      type: "clear",
-    });
+    abortDraftRef.current = null;
   }, []);
+  const finishPrompt = useCallback((unacceptedClientId?: string) => {
+    const pending = abortDraftRef.current;
+    if (!pending || (unacceptedClientId && pending.clientId !== unacceptedClientId)) return;
+    clearAbortDraft();
+    if (!unacceptedClientId) return;
+    const recovered = recoverUnacceptedPrompt(readImageDraft(draftKey), pending, unacceptedClientId);
+    if (recovered) writeImageDraft(draftKey, (current) => ({ ...current, ...recovered }));
+  }, [clearAbortDraft, draftKey]);
   useEffect(() => {
     if (!state.ready || !draftStorageReady || checkedImageRecovery.current.has(draftKey)) return;
     checkedImageRecovery.current.add(draftKey);
@@ -3350,13 +3355,6 @@ function TabRuntimeInner({
     setDraftImages,
     draftKey,
   ]);
-  const recordAbortDraft = useCallback((source: AbortDraftSource, text: string) => {
-    abortDraftRef.current = nextAbortDraftCandidate(abortDraftRef.current, {
-      type: "record",
-      source,
-      text,
-    });
-  }, []);
   const openSettingsAt = useCallback((page: SettingsPageId = "general") => {
     if (!document.querySelector(".settings-card")) {
       settingsReturnFocus.current =
@@ -3610,22 +3608,28 @@ function TabRuntimeInner({
           { text: opts.restoreDraft ?? cmd.text, attachments: opts.restoreImages },
           { ask: cmd.cmd === "ask_light", plan: cmd.cmd === "user_input" && cmd.planOneShot },
         );
-        abortImagesRef.current = opts.restoreImages ?? [];
+        abortDraftRef.current = {
+          clientId: opts.clientId,
+          text: opts.restoreDraft ?? cmd.text,
+          attachments: opts.restoreImages,
+        };
       }
       const pending = sendRpc(cmd);
       void pending.catch((failure) => {
         if (!isDefinitelyUnsent(failure)) return;
         optimisticBusyRef.current = false;
-        clearAbortDraft();
+        if (abortDraftRef.current?.clientId === opts.clientId) clearAbortDraft();
+        acknowledgeImageSubmission(opts.clientId);
         dispatch({ t: "rpc_not_sent", clientId: opts.clientId });
-        if (opts.restoreDraft !== undefined) {
-          setDraft((current) => (current.length === 0 ? opts.restoreDraft! : current));
+        if (opts.restoreDraft !== undefined || opts.restoreImages?.length) {
+          writeImageDraft(draftKey, (current) => {
+            if (current.text || current.attachments?.length) return current;
+            return { ...current, text: opts.restoreDraft ?? "", attachments: opts.restoreImages };
+          });
         }
-        if (opts.restoreImages?.length)
-          setDraftImages((current) => (current.length ? current : opts.restoreImages!));
       });
     },
-    [clearAbortDraft, sendRpc, setDraft, setDraftImages, draftKey],
+    [clearAbortDraft, sendRpc, draftKey],
   );
   const isTabBusy = useCallback(() => state.busy || optimisticBusyRef.current, [state.busy]);
 
@@ -3829,6 +3833,7 @@ function TabRuntimeInner({
   useEffect(() => {
     registerRuntimeControls(tabId, {
       clearAbortDraft,
+      finishPrompt,
       openSettingsCard: () => setSettingsCardOpen((open) => !open),
       openSettingsPage: openSettingsAt,
       openCommandPalette: () => setPaletteOpen(true),
@@ -3838,6 +3843,7 @@ function TabRuntimeInner({
     return () => registerRuntimeControls(tabId, null);
   }, [
     clearAbortDraft,
+    finishPrompt,
     openSettingsAt,
     registerRuntimeControls,
     setPaletteOpen,
@@ -4311,7 +4317,6 @@ function TabRuntimeInner({
           ? `${oneShotPlanCommand.text}\n\n${hiddenMentions.map((mention) => `@${mention}`).join(" ")}`
           : oneShotPlanCommand.text;
         setOneShotPlanArmed(false);
-        recordAbortDraft("user_input", planText);
         markOptimisticBusy();
         dispatch({ t: "send_user", text: planText, clientId, attachments: images });
         sendOptimisticRpc(
@@ -4344,7 +4349,6 @@ function TabRuntimeInner({
           return;
         }
         const clientId = `btw-${Date.now()}`;
-        recordAbortDraft("btw", text);
         markOptimisticBusy();
         dispatch({ t: "send_user", text, clientId, rollbackable: false });
         sendOptimisticRpc(
@@ -4381,7 +4385,6 @@ function TabRuntimeInner({
           imageSubmissionId(draftKey, { text, attachments: images }) ??
           `ask-${crypto.randomUUID()}`;
         setAskArmed(false);
-        recordAbortDraft("ask_light", question);
         markOptimisticBusy();
         dispatch({ t: "send_user", text: question, clientId, attachments: images });
         sendOptimisticRpc(
@@ -4404,7 +4407,6 @@ function TabRuntimeInner({
       if (slash) {
         if (isKnownDesktopCliSlash(slash.cmd)) {
           const clientId = `slash-${Date.now()}`;
-          recordAbortDraft("user_input", text);
           markOptimisticBusy();
           dispatch({ t: "send_user", text, clientId, rollbackable: false });
           sendOptimisticRpc(
@@ -4433,7 +4435,6 @@ function TabRuntimeInner({
         if (skill) {
           const clientId = `skill-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
           const trimmedArgs = args?.trim() ?? "";
-          recordAbortDraft("skill_run", text);
           markOptimisticBusy();
           dispatch({
             t: "start_skill",
@@ -4471,7 +4472,6 @@ function TabRuntimeInner({
           return;
         }
         setAskArmed(false);
-        recordAbortDraft("ask_light", text);
         markOptimisticBusy();
         dispatch({ t: "send_user", text, clientId, attachments: images });
         sendOptimisticRpc(
@@ -4500,7 +4500,6 @@ function TabRuntimeInner({
             ? "图片附件"
             : "Image attachment");
       addLibraryFilesFromMessage(wireText);
-      recordAbortDraft("user_input", wireText);
       markOptimisticBusy();
       dispatch({ t: "send_user", text: displayText, clientId, attachments: images });
       sendOptimisticRpc(
@@ -4530,7 +4529,6 @@ function TabRuntimeInner({
       rpcTransportAvailable,
       sendRpc,
       sendOptimisticRpc,
-      recordAbortDraft,
       markOptimisticBusy,
       addLibraryFilesFromMessage,
       applySlashSettingsCommand,
@@ -4548,16 +4546,8 @@ function TabRuntimeInner({
   const abort = useCallback(() => {
     setOneShotPlanArmed(false);
     setAskArmed(false);
-    const restored = restoreAbortedDraft(draft, abortDraftRef.current);
-    const images = abortImagesRef.current;
-    clearAbortDraft();
-    if (restored !== null) {
-      setDraft(restored);
-      composerRef.current?.focus();
-    }
-    if (!draftImages.length && images.length) setDraftImages(images);
     sendRpc({ cmd: "abort" });
-  }, [clearAbortDraft, draft, sendRpc, draftImages.length, setDraft, setDraftImages]);
+  }, [sendRpc]);
 
   const prioritizeQueuedSend = useCallback(
     (index: number) => {
@@ -5424,7 +5414,6 @@ function TabRuntimeInner({
       desc: s.description?.trim() || fallbackSkillDesc(s),
       insertOnly: true,
       run: () => {
-        recordAbortDraft("skill_run", `/${s.name}`);
         dispatch({
           t: "start_skill",
           skill: { name: s.name, runAs: s.runAs },
@@ -7796,6 +7785,11 @@ export function App() {
             }
             recordIncomingDiagnostic(ev, e.payload.data.length);
             const tabId = ev.tabId;
+
+            if (ev.type === "$turn_complete" && tabId) {
+              if (ev.unacceptedClientId) acknowledgeImageSubmission(ev.unacceptedClientId);
+              runtimeControlsRef.current.get(tabId)?.finishPrompt(ev.unacceptedClientId);
+            }
 
             if (ev.type === "$update_check") {
               setUpdateCheck(ev);

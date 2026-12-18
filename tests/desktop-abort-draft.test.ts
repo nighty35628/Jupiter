@@ -1,58 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { nextAbortDraftCandidate, restoreAbortedDraft } from "../desktop/src/abort-draft";
+import { recoverUnacceptedPrompt } from "../desktop/src/abort-draft";
 
-describe("desktop abort draft restore", () => {
-  it("restores interrupted text when the composer draft is empty", () => {
-    expect(restoreAbortedDraft("", "rewrite the whole file")).toBe("rewrite the whole file");
+const image = {
+  kind: "image" as const,
+  id: "a".repeat(64),
+  name: "draft.png",
+  mime: "image/png" as const,
+  width: 1,
+  height: 1,
+  bytes: 1,
+};
+const pending = { clientId: "first", text: "original", attachments: [image] };
+const empty = { text: "" };
+
+describe("desktop prompt recovery", () => {
+  it("does not restore accepted text or images on completion", () => {
+    expect(recoverUnacceptedPrompt(empty, pending)).toBeNull();
   });
-
-  it("does not overwrite a non-empty composer draft", () => {
-    expect(restoreAbortedDraft("new idea", "old interrupted prompt")).toBeNull();
-  });
-
-  it("does not restore blank or missing interrupted text", () => {
-    expect(restoreAbortedDraft("", "")).toBeNull();
-    expect(restoreAbortedDraft("", "   ")).toBeNull();
-    expect(restoreAbortedDraft("", null)).toBeNull();
-  });
-
-  it("records normal user input as the abort draft candidate", () => {
-    expect(
-      nextAbortDraftCandidate(null, {
-        type: "record",
-        source: "user_input",
-        text: "  rewrite everything  ",
-      }),
-    ).toBe("rewrite everything");
-  });
-
-  it("records the slash command text for skill runs", () => {
-    expect(
-      nextAbortDraftCandidate(null, {
-        type: "record",
-        source: "skill_run",
-        text: "/review src/App.tsx",
-      }),
-    ).toBe("/review src/App.tsx");
-  });
-
-  it("does not record /btw side questions as abort draft candidates", () => {
-    expect(
-      nextAbortDraftCandidate("stale", {
-        type: "record",
-        source: "btw",
-        text: "/btw what is the status?",
-      }),
-    ).toBeNull();
-  });
-
-  it("clears stale abort draft candidates", () => {
-    const recorded = nextAbortDraftCandidate(null, {
-      type: "record",
-      source: "user_input",
-      text: "keep me only while running",
+  it("recovers text and images together only for a matching rejection", () => {
+    expect(recoverUnacceptedPrompt(empty, pending, "first")).toEqual({
+      text: "original",
+      attachments: [image],
     });
-
-    expect(nextAbortDraftCandidate(recorded, { type: "clear" })).toBeNull();
   });
+  it("can restore an image-only submission", () => {
+    expect(recoverUnacceptedPrompt(empty, { ...pending, text: "" }, "first")?.attachments).toEqual([
+      image,
+    ]);
+  });
+  it("ignores an unrelated or cleared submission", () => {
+    expect(recoverUnacceptedPrompt(empty, pending, "other")).toBeNull();
+    expect(recoverUnacceptedPrompt(empty, null, "first")).toBeNull();
+  });
+  it.each([{ text: "new" }, { text: " " }, { text: "", attachments: [image] }])(
+    "leaves a newer draft untouched: %j",
+    (current) => {
+      expect(recoverUnacceptedPrompt(current, pending, "first")).toBeNull();
+    },
+  );
 });
