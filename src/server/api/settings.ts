@@ -23,6 +23,7 @@ import {
 } from "../../config.js";
 import { getLanguage, getSupportedLanguages, setLanguage } from "../../i18n/index.js";
 import type { LanguageCode } from "../../i18n/types.js";
+import { deepSeekNativeCredentialStatus } from "../../tools/web.js";
 import type { DashboardContext } from "../context.js";
 import type { ApiResult } from "../router.js";
 
@@ -83,6 +84,7 @@ export async function handleSettings(
         search: cfg.search !== false,
         webSearchEngine: readWebSearchEngine(ctx.configPath),
         webFetchEngine: readWebFetchEngine(ctx.configPath),
+        deepseekNativeCredentialStatus: deepSeekNativeCredentialStatus(ctx.configPath),
         webSearchApiKeys: {
           baidu: baiduApiKey ? redactKey(baiduApiKey) : undefined,
           deepseekNative: deepseekSearchApiKey ? redactKey(deepseekSearchApiKey) : undefined,

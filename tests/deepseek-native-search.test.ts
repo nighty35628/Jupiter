@@ -2,11 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type JupiterConfig, resolveDeepSeekSearchCredential, writeConfig } from "../src/config.js";
+import { type JupiterConfig, resolveDeepSeekNativeCredential, writeConfig } from "../src/config.js";
 import {
   DEEPSEEK_NATIVE_SEARCH_ENDPOINT,
   DEEPSEEK_NATIVE_SEARCH_MAX_TOKENS,
-  DEEPSEEK_NATIVE_SEARCH_MAX_USES,
   DEEPSEEK_NATIVE_SEARCH_MODEL,
   deepSeekNativeCredentialStatus,
   webSearch,
@@ -53,7 +52,8 @@ function nativePayload(content: unknown, usage?: Record<string, number>): object
 
 describe("DeepSeek native search", () => {
   it("sends the fixed official request and parses only structured result blocks", async () => {
-    configure({ deepseekSearchApiKey: "search-key", baseUrl: "https://gateway.example/v1" });
+    configure({ apiKey: "main-key", deepseekSearchApiKey: "ignored-config-key" });
+    process.env.DEEPSEEK_SEARCH_API_KEY = "ignored-env-key";
     const report = vi.fn();
     globalThis.fetch = vi.fn(async () =>
       Response.json(
@@ -103,7 +103,7 @@ describe("DeepSeek native search", () => {
     expect(url).toBe(DEEPSEEK_NATIVE_SEARCH_ENDPOINT);
     expect(init).toMatchObject({ method: "POST", redirect: "error" });
     expect(init?.headers).toMatchObject({
-      "x-api-key": "search-key",
+      "x-api-key": "main-key",
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     });
@@ -119,9 +119,8 @@ describe("DeepSeek native search", () => {
       ],
       tools: [
         {
-          type: "web_search_20250305",
-          name: "web_search",
-          max_uses: DEEPSEEK_NATIVE_SEARCH_MAX_USES,
+          type: "deepseek_web_search",
+          name: "deepseek_web_search",
         },
       ],
     });
@@ -149,54 +148,56 @@ describe("DeepSeek native search", () => {
     "https://user:pass@api.deepseek.com",
   ])("does not reuse the main key for non-official endpoint %s", (baseUrl) => {
     configure({ baseUrl, apiKey: "main-key" });
-    expect(resolveDeepSeekSearchCredential(configPath)).toEqual({
-      state: "needs_dedicated_key",
+    expect(resolveDeepSeekNativeCredential(configPath)).toEqual({
+      state: "unsupported_endpoint",
     });
   });
 
   it("reuses the main key only for default or strict official endpoints", () => {
     configure({ apiKey: "main-key" });
-    expect(resolveDeepSeekSearchCredential(configPath)).toMatchObject({
+    expect(resolveDeepSeekNativeCredential(configPath)).toMatchObject({
       state: "ready_reusing_main_key",
       apiKey: "main-key",
       source: "main",
     });
     configure({ baseUrl: "https://api.deepseek.com/v1", apiKey: "main-key" });
-    expect(resolveDeepSeekSearchCredential(configPath)).toMatchObject({
+    expect(resolveDeepSeekNativeCredential(configPath)).toMatchObject({
       state: "ready_reusing_main_key",
       apiKey: "main-key",
     });
   });
 
-  it("allows a dedicated key regardless of the main model endpoint", () => {
-    configure({
-      baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-      apiKey: "glm-key",
-      deepseekSearchApiKey: "search-key",
-    });
-    expect(resolveDeepSeekSearchCredential(configPath)).toMatchObject({
-      state: "ready_with_dedicated_key",
-      apiKey: "search-key",
-      source: "dedicated",
-    });
+  it("refuses to use a legacy search key by itself", async () => {
+    configure({ deepseekSearchApiKey: "ignored" });
+    globalThis.fetch = vi.fn() as typeof fetch;
+    expect(deepSeekNativeCredentialStatus(configPath)).toMatchObject({ state: "unavailable" });
+    await expect(webSearch("query", { engine: "deepseek-native", configPath })).rejects.toThrow(
+      /model settings/,
+    );
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  it("fails before networking when a custom endpoint has no dedicated search key", async () => {
-    configure({ baseUrl: "https://gateway.example/v1", apiKey: "main-key" });
+  it("blocks custom providers even when a separate search key is present", async () => {
+    configure({
+      baseUrl: "https://gateway.example/v1",
+      apiKey: "main-key",
+      deepseekSearchApiKey: "unused",
+    });
     globalThis.fetch = vi.fn() as typeof fetch;
     await expect(webSearch("query", { engine: "deepseek-native", configPath })).rejects.toThrow(
-      /dedicated DEEPSEEK_SEARCH_API_KEY/,
+      /official DeepSeek model endpoint/,
     );
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
   it.each([
-    [401, /rejected the API key/],
-    [403, /rejected the API key/],
+    [401, /401.*main model API key.*model settings.*DEEPSEEK_API_KEY/],
+    [402, /main model account balance/],
+    [403, /403.*permission/],
     [429, /rate limit exceeded/],
     [503, /service error \(503\)/],
   ] as const)("surfaces HTTP %i without fallback", async (status, expected) => {
-    configure({ deepseekSearchApiKey: "search-key" });
+    configure({ apiKey: "search-key" });
     globalThis.fetch = vi.fn(async () => new Response("error", { status })) as typeof fetch;
     await expect(webSearch("query", { engine: "deepseek-native", configPath })).rejects.toThrow(
       expected,
@@ -206,7 +207,7 @@ describe("DeepSeek native search", () => {
   });
 
   it("distinguishes structured empty results from malformed or prose-only responses", async () => {
-    configure({ deepseekSearchApiKey: "search-key" });
+    configure({ apiKey: "search-key" });
     globalThis.fetch = vi
       .fn()
       .mockResolvedValueOnce(
@@ -227,7 +228,7 @@ describe("DeepSeek native search", () => {
   });
 
   it("honors cancellation before dispatch", async () => {
-    configure({ deepseekSearchApiKey: "search-key" });
+    configure({ apiKey: "search-key" });
     globalThis.fetch = vi.fn() as typeof fetch;
     const controller = new AbortController();
     controller.abort();
@@ -242,9 +243,9 @@ describe("DeepSeek native search", () => {
   });
 
   it("scopes the last failure to the same config and unchanged credential", async () => {
-    configure({ deepseekSearchApiKey: "first-search-key" });
+    configure({ apiKey: "first-search-key" });
     const otherConfigPath = join(dir, "other-config.json");
-    writeConfig({ deepseekSearchApiKey: "other-search-key" }, otherConfigPath);
+    writeConfig({ apiKey: "other-search-key" }, otherConfigPath);
     globalThis.fetch = vi.fn(async () => new Response("error", { status: 429 })) as typeof fetch;
 
     await expect(webSearch("query", { engine: "deepseek-native", configPath })).rejects.toThrow(
@@ -252,15 +253,15 @@ describe("DeepSeek native search", () => {
     );
     expect(deepSeekNativeCredentialStatus(configPath)).toMatchObject({
       state: "last_request_failed",
-      keySource: "dedicated",
+      keySource: "main",
     });
     expect(deepSeekNativeCredentialStatus(otherConfigPath)).toMatchObject({
-      state: "ready_with_dedicated_key",
+      state: "ready_reusing_main_key",
     });
 
-    configure({ deepseekSearchApiKey: "rotated-search-key" });
+    configure({ apiKey: "rotated-search-key" });
     expect(deepSeekNativeCredentialStatus(configPath)).toMatchObject({
-      state: "ready_with_dedicated_key",
+      state: "ready_reusing_main_key",
     });
   });
 });

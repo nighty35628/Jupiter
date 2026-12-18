@@ -1299,8 +1299,10 @@ export const JA: TranslationSchema = {
       fetchUsage:
         "取得: {engine}。/search-engine fetch legacy|http|ollama|deepseek（リモート取得は URL をサービスに送信します）",
       fetchConfirmed: "取得エンジン: {engine}",
+      nativeModelRequired:
+        "モデル設定で DeepSeek 公式 API に接続し、キーを指定せずに /search-engine deepseek-native を実行してください。",
       usageDeepSeekNative:
-        "  /search-engine deepseek-native     DeepSeekネイティブ検索を使用（実験的・モデル呼び出し全体が課金対象）",
+        "  /search-engine deepseek-native     DeepSeek Web Tools — 会話と同じ DeepSeek API キーを使用し、検索のトークンをこのセッションに合算します。",
       alias: "エイリアス: /se",
       searxngInfo:
         "SearXNG はセルフホストのメタサーチエンジンです（https://github.com/searxng/searxng）。",

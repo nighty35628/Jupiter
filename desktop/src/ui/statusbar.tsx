@@ -74,8 +74,7 @@ export function SettingsStatusCard({
   useQuickSettingsFocus(dialogRef, onClose, returnFocus);
   const sessionPromptTokens =
     usage.totalPromptTokens || usage.cacheHitTokens + usage.cacheMissTokens;
-  const liveContextTokens = usage.reservedTokens + usage.liveLogTokens;
-  const totalTokens = Math.max(sessionPromptTokens, liveContextTokens);
+  const totalTokens = sessionPromptTokens + usage.totalCompletionTokens;
   const cacheDenom = usage.cacheHitTokens + usage.cacheMissTokens;
   const cacheHitRaw = cacheDenom > 0 ? (usage.cacheHitTokens / cacheDenom) * 100 : 0;
   const cacheHitPctDisplay = formatPct(cacheHitRaw);
@@ -120,7 +119,7 @@ export function SettingsStatusCard({
           <div className="settings-stat">
             <span className="ico"><I.cpu size={14} /></span>
             <span className="k">{t("statusbar.tokens")}</span>
-            <span className="v">{tokenLabel(totalTokens)}</span>
+            <span className="v" title={totalTokens.toLocaleString()}>{tokenLabel(totalTokens)}</span>
           </div>
           <div className="settings-stat">
             <span className="ico"><I.coin size={14} /></span>

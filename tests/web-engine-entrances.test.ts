@@ -14,6 +14,7 @@ vi.mock("../src/config.js", async (importOriginal) => {
     webSearchEngine: () => actual.webSearchEngine(state.path),
     webFetchEngine: () => actual.webFetchEngine(state.path),
     webSearchEndpoint: () => actual.webSearchEndpoint(state.path),
+    resolveDeepSeekNativeCredential: () => actual.resolveDeepSeekNativeCredential(state.path),
     resolveDeepSeekSearchCredential: () => actual.resolveDeepSeekSearchCredential(state.path),
   };
 });
@@ -25,6 +26,7 @@ beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "jupiter-engine-entrances-"));
   state.path = join(directory, "config.json");
   writeConfig({
+    apiKey: "main-key",
     deepseekSearchApiKey: "dedicated-key",
     webSearchEngine: "bing",
     webFetchEngine: "http",
@@ -57,7 +59,11 @@ describe("web engine owned entrances", () => {
       webFetchEngine: "http",
     });
   });
-  it("keeps the legacy native engine selectable", async () => {
+  it("rejects inline keys for Web Tools and keeps the main credential", async () => {
+    await command(["deepseek-native", "unused"]);
+    expect(readConfig()).toMatchObject({ webSearchEngine: "bing", apiKey: "main-key" });
+  });
+  it("selects native search with the model connection", async () => {
     await command(["deepseek-native"]);
     expect(readConfig().webSearchEngine).toBe("deepseek-native");
   });

@@ -450,6 +450,7 @@ export type UsageHistoryMonth = {
 
 export type UsageHistoryEvent = {
   type: "$usage_history";
+  sessionUsage?: SessionLoadedEvent["carryover"];
   generatedAt: number;
   recordCount: number;
   months: UsageHistoryMonth[];
@@ -710,16 +711,12 @@ export type WebSearchEngineName = WebSearchEngine;
 
 export type DeepSeekNativeCredentialStatus =
   | {
-      state:
-        | "ready_reusing_main_key"
-        | "needs_dedicated_key"
-        | "ready_with_dedicated_key"
-        | "unavailable";
-      keySource?: "dedicated" | "main";
+      state: "ready_reusing_main_key" | "unsupported_endpoint" | "unavailable";
+      keySource?: "main";
     }
   | {
       state: "last_request_failed";
-      keySource: "dedicated" | "main";
+      keySource: "main";
       message: string;
     };
 

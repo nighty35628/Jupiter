@@ -457,8 +457,9 @@ export const EN: TranslationSchema = {
     },
     "search-engine": {
       description:
-        "switch web search backend — bing (default, works from CN without proxy), bing-intl (international index), searxng (self-hosted), metaso (free 100/d), baidu (Baidu AI Search, free 1500/mo per docs), tavily (free 1000/mo), perplexity (AI-native), exa (AI-native), brave (independent index), or ollama (Ollama cloud web search)",
-      argsHint: "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama> [<key>]",
+        "switch web search backend — DeepSeek Web Tools (default, uses the model key and counts search tokens in the session), bing, bing-intl (international index), searxng (self-hosted), metaso (free 100/d), baidu (Baidu AI Search, free 1500/mo per docs), tavily (free 1000/mo), perplexity (AI-native), exa (AI-native), brave (independent index), ollama (Ollama cloud web search), or DeepSeek Search API",
+      argsHint:
+        "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama|deepseek|deepseek-native>",
     },
   },
   wizard: {
@@ -1350,8 +1351,7 @@ export const EN: TranslationSchema = {
       currentEngine: "Current web search engine: {engine}",
       endpoint: "SearXNG endpoint: {url}",
       usageHeader: "Usage:",
-      usageBing:
-        "  /search-engine bing              use Bing (default, works from CN without proxy)",
+      usageBing: "  /search-engine bing              use Bing (works from CN without proxy)",
       usageBingIntl:
         "  /search-engine bing-intl          use Bing international (www.bing.com, indexes GitHub/Wikipedia/Stack Overflow)",
       usageSearxng: "  /search-engine searxng            use SearXNG at default endpoint",
@@ -1375,8 +1375,10 @@ export const EN: TranslationSchema = {
       fetchUsage:
         "Fetch: {engine}. /search-engine fetch legacy|http|ollama|deepseek (remote Fetch sends URLs to that service)",
       fetchConfirmed: "Fetch engine: {engine}",
+      nativeModelRequired:
+        "DeepSeek Web Tools uses the official DeepSeek model connection. Configure it in model settings and run /search-engine deepseek-native without a key.",
       usageDeepSeekNative:
-        "  /search-engine deepseek-native     use DeepSeek native search (experimental; full model-call cost)",
+        "  /search-engine deepseek-native     DeepSeek Web Tools — Uses the current model’s DeepSeek API key. Search tokens count toward this session.",
       alias: "Alias: /se",
       searxngInfo:
         "SearXNG is a self-hosted metasearch engine (https://github.com/searxng/searxng).",

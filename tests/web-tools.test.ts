@@ -365,7 +365,10 @@ describe("web_research tool", () => {
 
     try {
       const registry = new ToolRegistry();
-      registerWebTools(registry);
+      writeConfig({ webSearchEngine: "bing" }, "/tmp/jupiter-web-tools-research-test-config.json");
+      registerWebTools(registry, {
+        configPath: "/tmp/jupiter-web-tools-research-test-config.json",
+      });
       const out = await registry.dispatch(
         "web_research",
         JSON.stringify({ query: "alpha beta", topK: 3, maxFetches: 2, maxCharsPerPage: 120 }),
@@ -1408,6 +1411,7 @@ describe("registerWebTools", () => {
     ) as unknown as typeof fetch;
     try {
       const registry = new ToolRegistry();
+      writeConfig({ webSearchEngine: "bing" }, isolatedConfigPath);
       registerWebTools(registry, { configPath: isolatedConfigPath });
       const out = await registry.dispatch(
         "web_search",

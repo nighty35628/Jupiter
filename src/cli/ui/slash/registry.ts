@@ -388,9 +388,10 @@ export const SLASH_COMMANDS: readonly SlashCommandSpec[] = [
   {
     cmd: "search-engine",
     group: "advanced",
-    argsHint: "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama> [<key>]",
+    argsHint:
+      "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama|deepseek|deepseek-native>",
     summary:
-      "switch web search backend — bing (default, works from CN without proxy), bing-intl (international index via www.bing.com), searxng (self-hosted), metaso (free 100/d), baidu (Baidu AI Search, free 1500/mo per Baidu docs), tavily (free 1000/mo), perplexity (AI-native), exa (AI-native), brave (independent index, free 2000/mo), or ollama (Ollama cloud web search). Provider with no key prompts inline config.",
+      "switch web search backend — DeepSeek Web Tools (default, uses the model key and counts search tokens in the session), bing, bing-intl (international index via www.bing.com), searxng (self-hosted), metaso (free 100/d), baidu (Baidu AI Search, free 1500/mo per Baidu docs), tavily (free 1000/mo), perplexity (AI-native), exa (AI-native), brave (independent index, free 2000/mo), ollama (Ollama cloud web search), or DeepSeek Search API.",
     argCompleter: [
       "bing",
       "bing-intl",
@@ -402,6 +403,8 @@ export const SLASH_COMMANDS: readonly SlashCommandSpec[] = [
       "exa",
       "brave",
       "ollama",
+      "deepseek",
+      "deepseek-native",
     ],
     aliases: ["se"],
   },

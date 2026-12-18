@@ -324,7 +324,7 @@ export const de: typeof en = {
     budgetHint: "USD pro Sitzung. Leer = keine Grenze.",
     budgetPlaceholder: "keine Grenze",
     webSearchEngine: "Suchmaschine",
-    webSearchEngineBing: "bing — Standard, funktioniert von CN ohne Proxy",
+    webSearchEngineBing: "bing — funktioniert von CN ohne Proxy",
     webSearchEngineBingIntl: "bing-intl — internationaler Index über www.bing.com",
     webSearchEngineSearxng: "searxng — selbst gehostet (Endpunkt via /se searxng <url>)",
     webSearchEngineMetaso:
@@ -346,8 +346,7 @@ export const de: typeof en = {
     webFetchEngineHttp: "Direktes HTTP",
     webFetchEngineOllama: "Ollama Fetch (remote)",
     webFetchEngineDeepSeek: "DeepSeek Fetch API (remote, pro Anfrage)",
-    webSearchEngineDeepSeekNative:
-      "Native DeepSeek-Suche (experimentell) — voller Modellaufruf mit Latenz und Tokenkosten",
+    webSearchEngineDeepSeekNative: "DeepSeek Web Tools",
     webSearchEngineNote: "gilt für den nächsten web_search-Aufruf",
     webSearchEndpoint: "SearXNG-Endpunkt",
     webSearchEndpointHint: "Basis-URL der SearXNG-Instanz. Leer = http://localhost:8080.",
@@ -361,16 +360,11 @@ export const de: typeof en = {
       exa: "Exa API-Key",
       brave: "Brave API-Key",
       ollama: "Ollama API-Key",
-      "deepseek-native": "API-Schlüssel für native DeepSeek-Suche",
       deepseek: "DeepSeek Search / Fetch API-Schluessel",
     },
-    deepSeekNativeCredentialReusingMain:
-      "Bereit — der offizielle DeepSeek-Schlüssel wird sicher wiederverwendet.",
-    deepSeekNativeCredentialDedicated: "Bereit — separater Suchschlüssel ist konfiguriert.",
-    deepSeekNativeCredentialNeeded:
-      "Ein separater Schlüssel ist nötig, da das Hauptmodell einen benutzerdefinierten, Azure- oder GLM-Endpunkt nutzt.",
-    deepSeekNativeCredentialUnavailable:
-      "Lege vor der Nutzung dieses Anbieters einen DeepSeek-Suchschlüssel fest.",
+    deepSeekNativeCredentialReusingMain: "Verwendet den DeepSeek-Schlüssel des aktuellen Modells. Suchtokens zählen zur Sitzung.",
+    deepSeekNativeCredentialNeeded: "Wähle in den Modelleinstellungen den offiziellen DeepSeek-Endpunkt oder eine andere Suchmaschine.",
+    deepSeekNativeCredentialUnavailable: "Verbinde DeepSeek in den Modelleinstellungen, um Web Tools zu nutzen.",
     deepSeekNativeCredentialFailed: "Letzte native Suche fehlgeschlagen: {message}",
     baseUrl: "Anbieter-Basis-URL",
     baseUrlHint:
@@ -1175,8 +1169,8 @@ export const de: typeof en = {
     jobsTip: "Hintergrundprozesse",
     cacheHit: "Cache-Treffer",
     cache: "Cache",
-    tokens: "Tokens",
-    thisTurn: "dieser Turn",
+    tokens: "Sitzungstokens",
+    thisTurn: "Sitzungskosten",
     switchWorkspace: "Arbeitsbereich wechseln · {workspace}",
     switchCurrency: "Währung wechseln (CNY / USD)",
     balance: "Guthaben",

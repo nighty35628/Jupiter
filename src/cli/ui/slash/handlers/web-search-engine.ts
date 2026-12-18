@@ -9,6 +9,7 @@ import {
   loadPerplexityApiKey,
   loadTavilyApiKey,
   readConfig,
+  resolveDeepSeekNativeCredential,
   resolveDeepSeekSearchCredential,
   webFetchEngine,
   webSearchEndpoint,
@@ -62,6 +63,9 @@ export const handlers: Record<string, SlashHandler> = {
 
     const cfg = readConfig();
 
+    if (engine === "deepseek-native" && (args[1] || !resolveDeepSeekNativeCredential().apiKey)) {
+      return { info: t("handlers.webSearchEngine.nativeModelRequired") };
+    }
     const apiKeyEngines = new Set([
       "tavily",
       "perplexity",
@@ -70,7 +74,6 @@ export const handlers: Record<string, SlashHandler> = {
       "baidu",
       "ollama",
       "brave",
-      "deepseek-native",
       "deepseek",
     ]);
     if (apiKeyEngines.has(engine)) {
@@ -82,7 +85,6 @@ export const handlers: Record<string, SlashHandler> = {
         brave: loadBraveApiKey,
         metaso: loadMetasoApiKey,
         baidu: loadBaiduApiKey,
-        "deepseek-native": () => resolveDeepSeekSearchCredential().apiKey,
         deepseek: () => resolveDeepSeekSearchCredential().apiKey,
       };
       const ENV_VARS: Record<string, string> = {
@@ -93,7 +95,6 @@ export const handlers: Record<string, SlashHandler> = {
         brave: "BRAVE_SEARCH_API_KEY or BRAVE_API_KEY",
         metaso: "METASO_API_KEY",
         baidu: "BAIDU_API_KEY or QIANFAN_API_KEY",
-        "deepseek-native": "DEEPSEEK_SEARCH_API_KEY",
         deepseek: "DEEPSEEK_SEARCH_API_KEY",
       };
       const CONFIG_KEYS: Record<string, string> = {
@@ -104,7 +105,6 @@ export const handlers: Record<string, SlashHandler> = {
         brave: "braveApiKey",
         metaso: "metasoApiKey",
         baidu: "baiduApiKey",
-        "deepseek-native": "deepseekSearchApiKey",
         deepseek: "deepseekSearchApiKey",
       };
       const loadKey = KEY_LOADERS[engine] ?? loadMetasoApiKey;

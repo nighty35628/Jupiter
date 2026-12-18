@@ -1205,6 +1205,7 @@ interface CtxBreakdownEvent extends Partial<ContextDiagnostics> {
 
 interface UsageHistoryEvent {
   type: "$usage_history";
+  sessionUsage?: SessionLoadedEvent["carryover"];
   generatedAt: number;
   recordCount: number;
   months: UsageHistoryMonth[];
@@ -2422,9 +2423,9 @@ function emitCtxBreakdown(tab: Tab): void {
   emit({ type: "$ctx_breakdown", reservedTokens: sys + tools, logTokens }, tab.id);
 }
 
-function emitUsageHistory(tab: Tab): void {
+function emitUsageHistory(tab: Tab, sessionUsage?: SessionLoadedEvent["carryover"]): void {
   const history = aggregateUsageHistory(readUsageLog(), { monthCount: 13 });
-  emit({ type: "$usage_history", ...history }, tab.id);
+  emit({ type: "$usage_history", ...history, sessionUsage }, tab.id);
 }
 
 function emitOptionalComponents(tab: Tab): void {
@@ -6222,6 +6223,14 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
             if (ev.role === "assistant_final" || ev.role === "tool") {
               emitCtxBreakdown(tab);
             }
+            // Native search runs between model.final events. Replace the live totals
+            // with a snapshot so repeated notifications cannot double-count usage.
+            if (
+              ev.role === "tool" &&
+              (ev.toolName === "web_search" || ev.toolName === "web_research")
+            ) {
+              emitUsageHistory(tab, rt.loop.stats.sessionUsage());
+            }
             // Memory tools mutate disk state behind the loop's back — the UI
             // panel won't know until we re-emit. Without this the right-hand
             // panel only updates on tab reopen.
@@ -6383,6 +6392,7 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
           text: predictionText,
         });
         if (shouldEmitCompletion && lastLoopTurn !== undefined) {
+          if (aborter.signal.aborted) emitUsageHistory(tab, rt.loop.stats.sessionUsage());
           for (const event of rt.eventizer.finishTurn(lastLoopTurn)) emit(event, tab.id);
         }
         if (opts.planOneShot) restoreOneShotPlanGuard(tab);
