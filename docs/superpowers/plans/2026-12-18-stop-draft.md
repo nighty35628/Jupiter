@@ -6,7 +6,7 @@
 - [x] Cover empty, text and image drafts in focused tests and exercise the real React composer with simulated RPC events.
 - [x] Build the desktop renderer and check two interrupted streams in an isolated macOS Lab using an offline model.
 - [x] Full verification passed with VITEST_MAX_FORKS=5 (6,555 passed, 11 skipped). The initial run timed out in the unrelated Android persistent upload suite. Its 22 tests also passed in isolation with the focused tests.
-- [ ] Obtain user acceptance before opening a pull request.
+- [x] The user accepted the stop behavior and [inline editing](2026-12-18-inline-message-edit.md) together on 2026-12-18.
 
 The desktop test showed a blank transcript until the window was resized. Both turns persisted and appeared after resizing. Track layout separately from stop behavior.
 

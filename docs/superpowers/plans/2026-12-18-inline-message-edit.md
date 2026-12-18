@@ -9,7 +9,7 @@
 - [x] Build the desktop renderer and run the full repository verification.
 - [x] In the isolated macOS desktop lab, edit an older message, test multiline cancellation, send by button and keyboard with the offline model, then stop the stream with both an empty composer and an independent draft. Check a 23-line paste after the list has measured the editor.
 - [x] Reopen the existing real-model conversation, cancel and reopen its editor without sending a request.
-- [ ] Collect user feedback on the experimental build before submitting a pull request.
+- [x] The user tested the experimental build and accepted inline editing together with [draft preservation on stop](2026-12-18-stop-draft.md) on 2026-12-18.
 
 ## Verification
 
