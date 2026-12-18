@@ -191,9 +191,9 @@ describe("DeepSeek native search", () => {
   });
 
   it.each([
-    [401, /rejected the API key/],
+    [401, /401.*main model API key.*model settings.*DEEPSEEK_API_KEY/],
     [402, /main model account balance/],
-    [403, /rejected the API key/],
+    [403, /403.*permission/],
     [429, /rate limit exceeded/],
     [503, /service error \(503\)/],
   ] as const)("surfaces HTTP %i without fallback", async (status, expected) => {

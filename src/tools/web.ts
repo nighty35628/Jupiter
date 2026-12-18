@@ -511,8 +511,15 @@ async function searchDeepSeekNative(
       signal,
     });
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        throw new Error("DeepSeek native search rejected the API key");
+      if (response.status === 401) {
+        throw new Error(
+          "DeepSeek Web Tools (401) rejected the main model API key. Check model settings and any DEEPSEEK_API_KEY override. No separate search key is required.",
+        );
+      }
+      if (response.status === 403) {
+        throw new Error(
+          "DeepSeek Web Tools (403) denied access. Check the main model account permissions.",
+        );
       }
       if (response.status === 402) {
         throw new Error("DeepSeek Web Tools failed (402). Check the main model account balance.");
