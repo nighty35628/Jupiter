@@ -1590,6 +1590,8 @@ export const de: typeof en = {
     optionCount: "{count} Optionen",
     subagent: "Subagent",
     copyMessage: "Diese Nachricht kopieren",
+    editTitle: "Nachricht bearbeiten",
+    editHint: "Wird als neue Nachricht gesendet",
     editMessage: "Diese Nachricht bearbeiten und erneut senden",
     rollbackToHere: "Bis hierher zurückrollen",
     rollbackUnavailable: "Kann nicht bis hierher zurückrollen",

@@ -1609,6 +1609,8 @@ export const en = {
     optionCount: "{count} options",
     subagent: "subagent",
     copyMessage: "Copy this message",
+    editTitle: "Edit message",
+    editHint: "Sends as a new message",
     editMessage: "Edit this message and re-send",
     rollbackToHere: "Rollback to here",
     rollbackUnavailable: "Cannot rollback to here",

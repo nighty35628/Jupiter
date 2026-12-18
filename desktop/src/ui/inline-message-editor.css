@@ -1,0 +1,118 @@
+.inline-message-editor {
+  box-sizing: border-box;
+  width: min(100%, 600px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 5%);
+  scroll-margin-block: 12px;
+}
+
+.inline-message-editor:focus-within {
+  border-color: color-mix(in oklch, var(--fg) 38%, var(--border));
+}
+
+.inline-edit-title,
+.inline-edit-footer,
+.inline-edit-actions,
+.inline-edit-actions button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inline-edit-title,
+.inline-edit-footer {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.inline-edit-title {
+  font-weight: 500;
+  cursor: text;
+}
+
+.inline-message-editor textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-height: min(32vh, 320px);
+  resize: none;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-message);
+  line-height: var(--line-height-message);
+}
+
+.inline-edit-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inline-edit-actions {
+  margin-inline-start: auto;
+  gap: 8px;
+}
+
+.inline-edit-actions button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  min-height: 32px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.inline-edit-actions button:hover {
+  background: var(--panel-2);
+}
+
+.inline-edit-actions .inline-edit-send {
+  border-color: transparent;
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.inline-edit-actions .inline-edit-send:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--fg) 86%, var(--bg));
+}
+
+.inline-edit-actions .inline-edit-send:disabled {
+  background: var(--fg);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.inline-edit-actions button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inline-message-editor {
+    animation: expand-message-editor 140ms ease-out;
+    transform-origin: top right;
+  }
+
+  @keyframes expand-message-editor {
+    from { opacity: 0.65; transform: scale(0.97); }
+  }
+}

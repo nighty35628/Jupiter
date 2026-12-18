@@ -1610,6 +1610,8 @@ export const ja = {
     optionCount: "{count} 選択肢",
     subagent: "サブエージェント",
     copyMessage: "このメッセージをコピー",
+    editTitle: "メッセージを編集",
+    editHint: "新しいメッセージとして送信します",
     editMessage: "このメッセージを編集して再送信",
     rollbackToHere: "ここまでロールバック",
     rollbackUnavailable: "ここにはロールバックできません",

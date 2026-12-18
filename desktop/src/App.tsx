@@ -259,7 +259,7 @@ export type AssistantSegment =
       terminalState?: "completed" | "failed" | "dropped" | "cancelled";
     };
 
-import { type ImageAttachment, imageToken } from "../../src/attachments/types";
+import { type ImageAttachment, type MessageDraft, imageToken } from "../../src/attachments/types";
 import type { QueuedComposerDraft } from "./ui/composer";
 import { importImage, useImageDraft } from "./ui/image-attachments";
 import { cancelSpeechDraft, useSpeechDraft } from "./speech/use-speech-draft";
@@ -885,6 +885,8 @@ function fallbackMessageKey(message: object): string {
   }
   return key;
 }
+
+type MessageEdit = { scope: string; key: string; draft: MessageDraft };
 
 export function chatMessageKey(message: ChatMessage | undefined, index: number): string {
   if (!message) return `missing-${index}`;
@@ -3317,6 +3319,15 @@ function TabRuntimeInner({
   const pendingApprovalResponsesRef = useRef<Set<string>>(new Set());
   const wasBusyRef = useRef(false);
   const busyStartedAtRef = useRef<number | null>(null);
+  // Keep the edit above the virtualized rows and separate from the bottom composer.
+  const [messageEdit, setMessageEdit] = useState<MessageEdit | null>(null);
+  const editKey = messageEdit?.key;
+  const editScope = messageEdit?.scope;
+  useEffect(() => {
+    if (editKey && (editScope !== draftKey || !state.messages.some(
+      (row, index) => row.kind === "user" && chatMessageKey(row, index) === editKey,
+    ))) setMessageEdit(null);
+  }, [editKey, editScope, draftKey, state.messages]);
   const abortDraftRef = useRef<ReturnType<typeof bindPromptRecovery> | null>(null);
   const checkedImageRecovery = useRef(new Set<string>());
   const clearAbortDraft = useCallback((clientId?: string) => {
@@ -3598,27 +3609,31 @@ function TabRuntimeInner({
   const markOptimisticBusy = useCallback(() => {
     optimisticBusyRef.current = true;
   }, []);
-  const sendOptimisticRpc = useCallback(
+  const sendWithRecovery = useCallback(
     (
       cmd: OutgoingCommand,
       opts: { clientId: string; restoreDraft?: string; restoreImages?: ImageAttachment[] },
+      edit?: MessageEdit,
     ): void => {
       const prompt = {
         clientId: opts.clientId,
         text: opts.restoreDraft ?? "",
         attachments: opts.restoreImages,
       };
-      const recovery = bindPromptRecovery(draftKey, prompt);
+      // An undelivered edit belongs back on its source bubble, never in the composer.
+      const recovery = edit
+        ? { clientId: opts.clientId, restore: () => setMessageEdit((current) => current ?? edit) }
+        : bindPromptRecovery(draftKey, prompt);
       const isPrompt = cmd.cmd === "user_input" || cmd.cmd === "ask_light";
-      if (isPrompt) {
+      if (isPrompt && !edit) {
         rememberImageSubmission(
           draftKey,
           opts.clientId,
           { text: opts.restoreDraft ?? cmd.text, attachments: opts.restoreImages },
           { ask: cmd.cmd === "ask_light", plan: cmd.cmd === "user_input" && cmd.planOneShot },
         );
-        abortDraftRef.current = recovery;
       }
+      if (isPrompt) abortDraftRef.current = recovery;
       void sendRpc(cmd).catch((failure) => {
         if (!isDefinitelyUnsent(failure)) return;
         if (isPrompt && abortDraftRef.current !== recovery) return;
@@ -4243,8 +4258,10 @@ function TabRuntimeInner({
   ]);
 
   const send = useCallback(
-    (override?: string, payload?: ComposerSendPayload) => {
-      cancelSpeechDraft(draftKey);
+    (override?: string, payload?: ComposerSendPayload, edit?: MessageEdit) => {
+      const sendOptimisticRpc = (cmd: OutgoingCommand, opts: Parameters<typeof sendWithRecovery>[1]) =>
+        sendWithRecovery(cmd, opts, edit);
+      if (!edit) cancelSpeechDraft(draftKey);
       const text = (override ?? draft).trim();
       const hiddenMentions = payload?.hiddenMentions?.filter(Boolean) ?? [];
       const images = payload?.attachments ?? [];
@@ -4315,7 +4332,7 @@ function TabRuntimeInner({
         const planText = hiddenMentions.length
           ? `${oneShotPlanCommand.text}\n\n${hiddenMentions.map((mention) => `@${mention}`).join(" ")}`
           : oneShotPlanCommand.text;
-        setOneShotPlanArmed(false);
+        if (!edit) setOneShotPlanArmed(false);
         markOptimisticBusy();
         dispatch({ t: "send_user", text: planText, clientId, attachments: images });
         sendOptimisticRpc(
@@ -4383,7 +4400,7 @@ function TabRuntimeInner({
           payload?.clientId ??
           imageSubmissionId(draftKey, { text, attachments: images }) ??
           `ask-${crypto.randomUUID()}`;
-        setAskArmed(false);
+        if (!edit) setAskArmed(false);
         markOptimisticBusy();
         dispatch({ t: "send_user", text: question, clientId, attachments: images });
         sendOptimisticRpc(
@@ -4470,7 +4487,7 @@ function TabRuntimeInner({
           });
           return;
         }
-        setAskArmed(false);
+        if (!edit) setAskArmed(false);
         markOptimisticBusy();
         dispatch({ t: "send_user", text, clientId, attachments: images });
         sendOptimisticRpc(
@@ -4482,7 +4499,7 @@ function TabRuntimeInner({
         return true;
       }
       const planFirst = payload?.plan ?? oneShotPlanArmed;
-      if (oneShotPlanArmed) setOneShotPlanArmed(false);
+      if (!edit && oneShotPlanArmed) setOneShotPlanArmed(false);
       const hiddenMentionText = hiddenMentions.map((mention) => `@${mention}`).join(" ");
       const wireText = text
         ? hiddenMentionText
@@ -4527,7 +4544,8 @@ function TabRuntimeInner({
       state.skills,
       rpcTransportAvailable,
       sendRpc,
-      sendOptimisticRpc,
+      sendWithRecovery,
+      draftIdentityReady,
       markOptimisticBusy,
       addLibraryFilesFromMessage,
       applySlashSettingsCommand,
@@ -4588,15 +4606,6 @@ function TabRuntimeInner({
     [sendRpc],
   );
 
-  const onEditUserMsg = useCallback(
-    (t: string, images?: ImageAttachment[]) => {
-      predictionUi.dismiss();
-      setDraft(t);
-      setDraftImages(images ?? []);
-      composerRef.current?.focus();
-    },
-    [setDraft, setDraftImages, predictionUi.dismiss],
-  );
   const rollbackToMessage = useCallback(
     (turn: number, role: "user" | "assistant") => {
       clearAbortDraft();
@@ -4983,6 +4992,26 @@ function TabRuntimeInner({
     [requestTranscriptFollow],
   );
 
+  const beginMessageEdit = (key: string, draft: MessageDraft) => {
+    predictionUi.dismiss();
+    cancelScheduledTranscriptFollow();
+    transcriptFollowRef.current = false;
+    setMessageEdit({ scope: draftKey, key, draft });
+  };
+  const submitMessageEdit = (edit: MessageEdit) => {
+    if (edit.scope !== draftKey) return;
+    const accepted = send(edit.draft.text, {
+      clientId: `c-${crypto.randomUUID()}`,
+      attachments: edit.draft.attachments,
+      ask: false,
+      plan: false,
+    }, edit);
+    if (accepted) {
+      setMessageEdit(null);
+      scrollToBottom();
+    }
+  };
+
   const handleTranscriptBottomState = useCallback((atBottom: boolean) => {
     if (readingOlderHistoryRef.current) return;
     if (atBottom) {
@@ -5050,7 +5079,7 @@ function TabRuntimeInner({
   const wasTranscriptBusyRef = useRef(state.busy);
   useEffect(() => {
     if (wasTranscriptBusyRef.current !== state.busy) {
-      if (readingOlderHistoryRef.current) {
+      if (editKey || readingOlderHistoryRef.current) {
         wasTranscriptBusyRef.current = state.busy;
         return;
       }
@@ -5060,16 +5089,17 @@ function TabRuntimeInner({
       return () => window.cancelAnimationFrame(id);
     }
     wasTranscriptBusyRef.current = state.busy;
-  }, [state.busy, requestTranscriptFollow]);
+  }, [state.busy, requestTranscriptFollow, editKey]);
 
   useEffect(() => {
-    if (!state.busy || messageItems.length === 0) return;
+    if (editKey || !state.busy || messageItems.length === 0) return;
     const id = window.requestAnimationFrame(() => {
       requestTranscriptFollow(false, 8);
     });
     return () => window.cancelAnimationFrame(id);
   }, [
     state.busy,
+    editKey,
     messageItems,
     state.pendingCheckpoints.length,
     state.pendingChoices.length,
@@ -5795,9 +5825,11 @@ function TabRuntimeInner({
                     startReached={() => { if (!state.history?.error) loadOlderHistory(); }}
                     computeItemKey={(index, item) => chatMessageKey(item, index)}
                     atBottomThreshold={TRANSCRIPT_BOTTOM_THRESHOLD}
-                    followOutput={() => (transcriptFollowRef.current ? "auto" : false)}
+                    followOutput={() => (!editKey && transcriptFollowRef.current ? "auto" : false)}
                     atBottomStateChange={handleTranscriptBottomState}
                     totalListHeightChanged={() => {
+                      // Resizing an inline editor must not pull the transcript to its tail.
+                      if (editKey) return;
                       const didFollow = transcriptFollowRef.current
                         ? requestTranscriptFollow(false, 8)
                         : followVirtuosoHeightChange(
@@ -5812,6 +5844,8 @@ function TabRuntimeInner({
                       const index = absoluteIndex - (state.history?.firstItemIndex ?? 0);
                       if (!m) return null;
                       if (m.kind === "user") {
+                        const key = chatMessageKey(m, absoluteIndex);
+                        const editing = messageEdit?.scope === draftKey && messageEdit.key === key;
                         const rollbackAvailable = canRollbackMessage(
                           state.messages,
                           index,
@@ -5832,7 +5866,16 @@ function TabRuntimeInner({
                               text={m.text}
                               attachments={m.attachments}
                               skill={m.skill}
-                              onEdit={m.historyOmission ? undefined : onEditUserMsg}
+                              onEdit={m.historyOmission || m.displayTruncated || messageEdit ? undefined : () =>
+                                beginMessageEdit(key, { text: m.text, attachments: m.attachments })}
+                              editor={editing ? {
+                                draft: messageEdit.draft,
+                                disabled: state.busy || !state.ready || !draftIdentityReady ||
+                                  !rpcTransportAvailable || Boolean(dropIntakes[draftKey]),
+                                onChange: (draft) => setMessageEdit({ ...messageEdit, draft }),
+                                onCancel: () => setMessageEdit(null),
+                                onSend: () => submitMessageEdit(messageEdit),
+                              } : undefined}
                               rollbackAvailable={rollbackAvailable}
                               onRollback={() => {
                                 if (rollbackTarget)

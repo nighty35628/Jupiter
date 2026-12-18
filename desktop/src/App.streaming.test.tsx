@@ -2115,6 +2115,160 @@ describe("App streaming events", () => {
     await waitFor(() => expect(input().value).toBe(expected));
   });
 
+  describe("inline message editing", () => {
+    const tabId = "tab-inline";
+    const composer = () => within(visibleMain()).getByPlaceholderText(
+      "Ask the agent / describe a task…",
+    ) as HTMLTextAreaElement;
+    const pencil = () => screen.getByTitle("Edit this message and re-send");
+    const dialog = () => screen.getByRole("dialog", { name: "Edit message" });
+    const editor = () => within(dialog()).getByRole("textbox") as HTMLTextAreaElement;
+    const submit = () => within(dialog()).getByRole("button", { name: "Send" }) as HTMLButtonElement;
+    const prompts = () => sentRpcCommands().filter((cmd) => cmd.cmd === "user_input");
+    async function openEdit(busy = false, withImage = false) {
+      render(<App />);
+      await waitFor(() => expect(tauri.listeners.has("rpc:event")).toBe(true));
+      await emitBootstrap(tabId);
+      await emitRpc({
+        type: "user.message", tabId, id: 1, turn: 1, ts: "now", clientId: "original",
+        text: "original question",
+        ...(withImage ? { attachments: [{
+          kind: "image", id: "a".repeat(64), mime: "image/png", name: "sample.png",
+          width: 12, height: 10, bytes: 500,
+        }] } : {}),
+      });
+      if (!busy) await emitRpc({ type: "$turn_complete", tabId });
+      fireEvent.change(composer(), { target: { value: "my next draft" } });
+      fireEvent.click(pencil());
+    }
+
+    it("replaces only the source bubble, focuses it and cancels without touching the composer", async () => {
+      await openEdit();
+      expect(editor().closest(".msg.user")).toBeTruthy();
+      expect(document.activeElement).toBe(editor());
+      expect(editor().value).toBe("original question");
+      expect(visibleMain().querySelector(".msg.user .msg-text")).toBeNull();
+      expect(composer().value).toBe("my next draft");
+      fireEvent.change(editor(), { target: { value: "edited" } });
+      fireEvent.keyDown(editor(), { key: "Escape" });
+      expect(screen.getByText("original question", { selector: ".msg-text" })).toBeTruthy();
+      expect(document.activeElement).toBe(pencil());
+      fireEvent.click(pencil());
+      expect(editor().value).toBe("original question");
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+      expect(composer().value).toBe("my next draft");
+      expect(prompts()).toEqual([]);
+      expect(sentRpcCommands().some((cmd) => cmd.cmd === "rollback_to_turn")).toBe(false);
+    });
+
+    it("guards whitespace, IME confirmation and Shift+Enter, then submits once and preserves the next draft", async () => {
+      await openEdit();
+      fireEvent.change(editor(), { target: { value: "   " } });
+      expect(submit().disabled).toBe(true);
+      fireEvent.keyDown(editor(), { key: "Enter" });
+      fireEvent.change(editor(), { target: { value: "第一行\n第二行" } });
+      fireEvent.keyDown(editor(), { key: "Enter", shiftKey: true });
+      fireEvent.keyDown(editor(), { key: "Enter", keyCode: 229 });
+      fireEvent.compositionStart(editor());
+      fireEvent.keyDown(editor(), { key: "Enter" });
+      fireEvent.compositionEnd(editor());
+      fireEvent.keyDown(editor(), { key: "Enter" });
+      expect(prompts()).toEqual([]);
+      fireEvent.click(submit());
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      expect(prompts()[0]).toMatchObject({ text: "第一行\n第二行", tabId, planOneShot: false });
+      expect(prompts()[0].clientId).not.toBe("original");
+      expect(screen.queryByRole("dialog", { name: "Edit message" })).toBeNull();
+      expect(screen.getByText("original question", { selector: ".msg-text" })).toBeTruthy();
+      expect(composer().value).toBe("my next draft");
+      await emitRpc({ type: "user.message", tabId, turn: 2, text: "第一行\n第二行", clientId: prompts()[0].clientId });
+      fireEvent.click(await screen.findByTitle("stop"));
+      await emitRpc({ type: "$turn_complete", tabId });
+      expect(composer().value).toBe("my next draft");
+      expect(screen.queryByRole("dialog", { name: "Edit message" })).toBeNull();
+    });
+
+    it("recovers an unaccepted resend in the same bubble after Enter", async () => {
+      await openEdit();
+      fireEvent.change(editor(), { target: { value: "try this edit again" } });
+      fireEvent.keyDown(editor(), { key: "Enter" });
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      await emitRpc({ type: "$turn_complete", tabId, unacceptedClientId: prompts()[0].clientId });
+      expect(editor().value).toBe("try this edit again");
+      expect(composer().value).toBe("my next draft");
+    });
+
+    it("restores an edit locally when the transport confirms it never sent the prompt", async () => {
+      await openEdit();
+      tauri.invoke.mockImplementation((cmd: string, payload?: unknown): ReturnType<typeof tauri.defaultInvoke> => {
+        if (cmd === "rpc_send" && JSON.parse((payload as { line: string }).line).cmd === "user_input") {
+          return Promise.reject<void>({ stage: "not_spawned", message: "rpc not spawned" });
+        }
+        return Promise.resolve();
+      });
+      fireEvent.change(editor(), { target: { value: "undelivered edit" } });
+      fireEvent.click(submit());
+      await waitFor(() => expect(activeApp().querySelector(".rpc-transport-banner")).toBeTruthy());
+      expect(editor().value).toBe("undelivered edit");
+      expect(submit().disabled).toBe(true);
+      expect(composer().value).toBe("my next draft");
+    });
+
+    it("keeps a growing editor in view until the user sends and keeps the original image on resend", async () => {
+      await openEdit(true, true);
+      await emitRpc({
+        type: "$settings", tabId, workspaceDir: "/tmp/jupiter-streaming-test",
+        model: "vision-test", supportsImages: true,
+      });
+      fireEvent.change(editor(), { target: { value: "" } });
+      await emitRpc({ type: "$turn_complete", tabId });
+      expect(submit().disabled).toBe(false);
+      transcriptMock.scrollToIndex.mockClear();
+      transcriptMock.scrollTo.mockClear();
+      act(() => {
+        transcriptMock.atBottomStateChange?.(true);
+        transcriptMock.totalListHeightChanged?.();
+      });
+      expect(transcriptMock.followOutput?.()).toBe(false);
+      expect(transcriptMock.scrollToIndex).not.toHaveBeenCalled();
+      expect(transcriptMock.scrollTo).not.toHaveBeenCalled();
+      fireEvent.click(submit());
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      expect(prompts()[0]).toMatchObject({ text: "", imagePaths: [`jupiter-image:${"a".repeat(64)}`] });
+      expect(composer().value).toBe("my next draft");
+      expect(document.activeElement?.getAttribute("title")).not.toBe("Edit this message and re-send");
+    });
+
+    it("drops a stale editor when loading another session with a matching message ID", async () => {
+      await openEdit();
+      fireEvent.change(editor(), { target: { value: "only for the first conversation" } });
+      await emitRpc({
+        type: "$session_loaded", tabId, name: "another", conversationViewId: "main",
+        snapshot: { sessionId: "sid-2", bindingId: 2, reason: "load", payloadBytes: 0, truncated: false },
+        messages: [{ kind: "user", turn: 1, text: "second conversation", messageId: "original" }],
+        carryover: { totalCostUsd: 0, cacheHitTokens: 0, cacheMissTokens: 0, totalCompletionTokens: 0 },
+      });
+      expect(screen.queryByRole("dialog", { name: "Edit message" })).toBeNull();
+      expect(screen.getByText("second conversation", { selector: ".msg-text" })).toBeTruthy();
+      fireEvent.click(pencil());
+      expect(editor().value).toBe("second conversation");
+      expect(prompts()).toEqual([]);
+    });
+
+    it("keeps attachment removal local and never submits while a turn is running", async () => {
+      await openEdit(true, true);
+      expect(submit().disabled).toBe(true);
+      fireEvent.keyDown(editor(), { key: "Enter" });
+      expect(prompts()).toEqual([]);
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Remove sample.png" }));
+      expect(within(dialog()).queryByText("sample.png")).toBeNull();
+      fireEvent.keyDown(editor(), { key: "Escape" });
+      expect(sentRpcCommands().some((cmd) => cmd.cmd === "abort")).toBe(false);
+      expect(screen.getByRole("button", { name: "Preview sample.png" })).toBeTruthy();
+      expect(composer().value).toBe("my next draft");
+    });
+  });
+
   it("keeps an unaccepted prompt in the original tab when new chat opens another tab", async () => {
     render(<App />);
     await waitFor(() => expect(tauri.listeners.has("rpc:event")).toBe(true));

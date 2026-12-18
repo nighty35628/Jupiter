@@ -1572,6 +1572,8 @@ export const zhCN: typeof en = {
     optionCount: "{count} 个选项",
     subagent: "subagent",
     copyMessage: "复制这条消息",
+    editTitle: "编辑消息",
+    editHint: "将作为新消息发送",
     editMessage: "编辑并重新发送",
     rollbackToHere: "回滚到当前",
     rollbackUnavailable: "无法回滚到当前",
