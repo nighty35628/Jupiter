@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { type MessageDraft, isImageAttachment } from "../../../src/attachments/types";
+import { type PendingPrompt, recoverUnacceptedPrompt } from "../abort-draft";
 import type { ComposerSendPayload, QueuedComposerDraft } from "./composer";
 
 const PREFIX = "jupiter.image-draft.v1:";
@@ -283,6 +284,28 @@ export function bindImageDraftIntake(key: string) {
     setIntake: (id: string, change: (draft: ImageDraftRecord) => ImageDraftRecord) =>
       writeImageDraftIntake(resolveIntakeBinding(binding), id, change),
     intakePersisted: (id: string) => imageDraftIntakePersisted(resolveIntakeBinding(binding), id),
+  };
+}
+
+// Follow a new tab's handoff to a conversation, even if the tab key is later reused.
+export function bindPromptRecovery(key: string, prompt: PendingPrompt) {
+  const binding = intakeBinding(key);
+  let settled = false;
+  return {
+    clientId: prompt.clientId,
+    restore(clientId: string) {
+      if (settled || clientId !== prompt.clientId) return;
+      settled = true;
+      const target = resolveIntakeBinding(binding);
+      const current = readImageDraft(target);
+      if (current.pending && current.pending.clientId !== clientId) return;
+      const recovered = recoverUnacceptedPrompt(current, prompt, clientId);
+      if (!recovered && !current.pending) return;
+      writeImageDraft(target, ({ pending: _pending, ...draft }) => ({
+        ...draft,
+        ...recovered,
+      }));
+    },
   };
 }
 

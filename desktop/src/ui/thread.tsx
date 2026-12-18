@@ -35,6 +35,7 @@ import {
 import { ApprovalCard, TaskCard, type TaskStepView } from "./extra-cards";
 import type { ImageAttachment } from "../../../src/attachments/types";
 import { ImageAttachmentView } from "./image-attachments";
+import { InlineMessageEditor, type InlineMessageEditorProps } from "./inline-message-editor";
 
 export function TurnDivider({ label }: { label: string }) {
   return (
@@ -51,6 +52,7 @@ export const UserMsg = memo(function UserMsg({
   time,
   skill,
   onEdit,
+  editor,
   onRollback,
   rollbackAvailable = false,
 }: {
@@ -58,12 +60,27 @@ export const UserMsg = memo(function UserMsg({
   attachments?: ImageAttachment[];
   time?: string;
   skill?: SkillOrigin;
-  onEdit?: (text: string, attachments?: ImageAttachment[]) => void;
+  onEdit?: () => void;
+  editor?: InlineMessageEditorProps;
   onRollback?: () => void;
   rollbackAvailable?: boolean;
 }) {
   useLang();
   const [copied, setCopied] = useState(false);
+  const returnFocus = useRef(false);
+  if (editor) {
+    return (
+      <div className="msg user">
+        <InlineMessageEditor
+          {...editor}
+          onCancel={() => {
+            returnFocus.current = true;
+            editor.onCancel();
+          }}
+        />
+      </div>
+    );
+  }
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -100,7 +117,14 @@ export const UserMsg = memo(function UserMsg({
             <button
               type="button"
               className="edit-btn"
-              onClick={() => onEdit(text, attachments)}
+              ref={(button) => {
+                if (!button || !returnFocus.current) return;
+                returnFocus.current = false;
+                button.focus({ preventScroll: true });
+              }}
+              onClick={onEdit}
+              aria-label={t("thread.editMessage")}
+              aria-haspopup="dialog"
               title={t("thread.editMessage")}
             >
               <I.pencil size={11} />
