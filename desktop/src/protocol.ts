@@ -1191,6 +1191,7 @@ export type KernelErrorEvent = {
 export type WorkflowRunEvent = WorkflowEvent;
 
 export type IncomingEvent = { tabId?: string } & (
+  | { type: "$preview_url"; requestId: string; url?: string }
   | ScheduledTasksEvent
   | PromptPredictionEvent
   | ReadyEvent
@@ -1262,6 +1263,7 @@ export type IncomingEvent = { tabId?: string } & (
 );
 
 export type OutgoingCommand = { tabId?: string } & (
+  | { cmd: "preview_url"; requestId: string; path: string; workspace: string; interactive: boolean }
   | ScheduledCommand
   | { cmd: "desktop_resync"; historyPaging?: boolean }
   | { cmd: "prompt_prediction_get"; completionId: string }

@@ -24,6 +24,7 @@ import { ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { WebFetchEngine, WebSearchEngine } from "../../src/tools/web-config";
 import { CommandPalette, Toast, buildCommands, useCommandPalette } from "./CommandPalette";
+import { PreviewContext, resolvePreview } from "./ui/web-preview";
 import { WorkspaceProvider } from "./Markdown";
 import { type AbortDraftSource, nextAbortDraftCandidate, restoreAbortedDraft } from "./abort-draft";
 import { DESKTOP_CLI_SLASH_COMMANDS, isKnownDesktopCliSlash, parseDesktopSlash } from "./cli-slash";
@@ -5692,6 +5693,24 @@ function TabRuntimeInner({
   );
 
   return (
+    <PreviewContext.Provider value={{
+      send: sendRpc,
+      open: (page) => {
+        ensureContextTabVisible();
+        const existing = contextTabState.tabs.find(t => t.webPreview?.path === page.path && t.webPreview.workspace === page.workspace);
+        if (existing) {
+          setContextTabState(current => ({
+            ...current,
+            tabs: current.tabs.map(tab => tab.id === existing.id
+              ? { ...tab, title: page.title, webPreview: { ...page } }
+              : tab),
+          }));
+          activateContextTab(existing.id);
+        } else {
+          openContextTab({ mode: "browser", title: page.title, webPreview: page });
+        }
+      },
+    }}>
     <WorkspaceProvider
       value={{
         dir: state.settings?.workspaceDir,
@@ -6469,6 +6488,7 @@ function TabRuntimeInner({
         ) : null}
       </>
     </WorkspaceProvider>
+    </PreviewContext.Provider>
   );
 }
 
@@ -7788,6 +7808,10 @@ export function App() {
         listen<{ data: string }>("rpc:event", (e) => {
           try {
             const ev = JSON.parse(e.payload.data) as IncomingEvent;
+            if (ev.type === "$preview_url") {
+              resolvePreview(ev);
+              return;
+            }
             if (ev.type === "user.message" && ev.clientId) acknowledgeImageSubmission(ev.clientId);
             if (ev.type === "$session_loaded" || ev.type === "$session_reconciled") {
               for (const message of ev.messages)

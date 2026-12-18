@@ -6,6 +6,7 @@ import "@xterm/xterm/css/xterm.css";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SessionFile, Settings, SideChatEntry, UsageStats } from "../App";
+import { type Preview, WebPreviewPane } from "./web-preview";
 import { Markdown } from "../Markdown";
 import {
   type FilePreview,
@@ -43,6 +44,7 @@ export type ContextPanelMode =
   | "preview";
 export type BrowserOpenRequest = { id: number; url: string };
 export type ContextPanelTab = {
+  webPreview?: Preview;
   id: string;
   mode: Exclude<ContextPanelMode, "home">;
   title?: string;
@@ -691,7 +693,9 @@ export function ContextPanel({
           ) : activeMode === "browser" ? (
             <div className="ctx-mode-shell">
               {tabBar}
-              <CtxBrowser request={activeBrowserRequest} visible={visible} placement={placement} />
+              {activeTab?.webPreview ? (
+                <WebPreviewPane key={activeTab.id} page={activeTab.webPreview} />
+              ) : <CtxBrowser request={activeBrowserRequest} visible={visible} placement={placement} />}
             </div>
           ) : activeMode === "review" ? (
             <div className="ctx-mode-shell">
