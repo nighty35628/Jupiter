@@ -16,6 +16,7 @@ import type {
   PendingRevision,
   SkillOrigin,
 } from "../App";
+import { parsePreview, WebPreviewCard } from "./web-preview";
 import { Markdown } from "../Markdown";
 import { t, useLang } from "../i18n";
 import { I } from "../icons";
@@ -530,6 +531,14 @@ export const AssistantMsg = memo(function AssistantMsg({
         <span className="line" /><span className="label">{s.text}</span><span className="line" />
       </div>);
       continue;
+    }
+    if (s.name === "present_preview" && s.ok !== false && s.result) {
+      const page = parsePreview(s.result);
+      if (page) {
+        flushToolGroup();
+        rendered.push(<WebPreviewCard key={s.callId} page={page} />);
+        continue;
+      }
     }
     // Tool segment — accumulate into group
     if (!toolGroup) {
