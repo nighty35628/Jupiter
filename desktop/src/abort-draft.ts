@@ -1,26 +1,14 @@
-export type AbortDraftSource = "user_input" | "skill_run" | "btw" | "ask_light";
+import type { MessageDraft } from "../../src/attachments/types";
 
-export type AbortDraftAction =
-  | { type: "record"; source: AbortDraftSource; text: string }
-  | { type: "clear" };
+export type PendingPrompt = MessageDraft & { clientId: string };
 
-export function nextAbortDraftCandidate(
-  _current: string | null,
-  action: AbortDraftAction,
-): string | null {
-  if (action.type === "clear") return null;
-  if (action.source === "btw") return null;
-
-  const text = action.text.trim();
-  return text ? text : null;
-}
-
-export function restoreAbortedDraft(
-  currentDraft: string,
-  interruptedText: string | null | undefined,
-): string | null {
-  const text = interruptedText?.trim();
-  if (!text) return null;
-  if (currentDraft.trim()) return null;
-  return text;
+export function recoverUnacceptedPrompt(
+  current: MessageDraft,
+  pending: PendingPrompt | null,
+  unacceptedClientId?: string,
+): MessageDraft | null {
+  if (!unacceptedClientId || pending?.clientId !== unacceptedClientId) return null;
+  if (current.text || current.attachments?.length) return null;
+  if (!pending.text && !pending.attachments?.length) return null;
+  return { text: pending.text, attachments: pending.attachments };
 }

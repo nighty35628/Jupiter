@@ -5,6 +5,8 @@ import type { ImageAttachment } from "../../../src/attachments/types";
 import { useImageDraft } from "./image-attachments";
 import {
   acknowledgeImageSubmission,
+  bindPromptRecovery,
+  handoffImageDraft,
   imageSubmissionId,
   readImageDraft,
   rememberImageSubmission,
@@ -60,5 +62,45 @@ describe("durable image drafts", () => {
     ];
     writeImageDraft(key, (value) => ({ ...value, queue }));
     expect(JSON.parse(localStorage.getItem(`jupiter.image-draft.v1:${key}`)!).queue).toEqual(queue);
+  });
+});
+
+describe("prompt recovery ownership", () => {
+  it("follows a temporary draft into its conversation without writing to a reused tab", () => {
+    const tab = crypto.randomUUID();
+    const conversation = crypto.randomUUID();
+    const prompt = { clientId: "first", text: "original", attachments: [image] };
+    rememberImageSubmission(tab, prompt.clientId, prompt, {});
+    const recovery = bindPromptRecovery(tab, prompt);
+    expect(handoffImageDraft(tab, conversation)).toBe(true);
+    recovery.restore("unrelated");
+    expect(readImageDraft(conversation).pending?.clientId).toBe("first");
+    recovery.restore("first");
+    expect(readImageDraft(conversation)).toEqual({ text: "original", attachments: [image] });
+    expect(readImageDraft(tab).text).toBe("");
+    writeImageDraft(conversation, () => ({ text: "" }));
+    recovery.restore("first");
+    expect(readImageDraft(conversation).text).toBe("");
+  });
+
+  it("leaves a newer image submission intact", () => {
+    const key = crypto.randomUUID();
+    const recovery = bindPromptRecovery(key, { clientId: "old", text: "old prompt" });
+    rememberImageSubmission(key, "new", { text: "new", attachments: [image] }, {});
+    recovery.restore("old");
+    expect(readImageDraft(key).pending?.clientId).toBe("new");
+    expect(readImageDraft(key).text).toBe("");
+  });
+
+  it("retires a rejected image receipt without changing new text or queue", () => {
+    const key = crypto.randomUUID();
+    const prompt = { clientId: "pending", text: "old", attachments: [image] };
+    rememberImageSubmission(key, prompt.clientId, prompt, {});
+    const recovery = bindPromptRecovery(key, prompt);
+    writeImageDraft(key, (draft) => ({ ...draft, text: "next", queue: ["later"] }));
+    recovery.restore(prompt.clientId);
+    expect(readImageDraft(key)).toMatchObject({ text: "next", queue: ["later"] });
+    expect(readImageDraft(key).pending).toBeUndefined();
+    expect(readImageDraft(key).attachments).toEqual([]);
   });
 });

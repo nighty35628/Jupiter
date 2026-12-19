@@ -3155,6 +3155,7 @@ html:not([data-platform="macos"]) .shortcut kbd[data-key="mod"] {
   transition: opacity 0.12s ease;
   z-index: 10;
 }
+.msg .body:focus-within .msg-actions,
 .msg .body:hover .msg-actions {
   opacity: 1;
 }
