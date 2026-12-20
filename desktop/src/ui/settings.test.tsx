@@ -367,7 +367,7 @@ function renderSettings({
 }
 
 describe("SettingsModal", () => {
-  it("configures DeepSeek native search and explains the active credential", () => {
+  it("displays DeepSeek native search and explains the active credential", () => {
     const onSave = vi.fn();
     renderSettings({
       initialPage: "mcp",
@@ -378,20 +378,10 @@ describe("SettingsModal", () => {
       },
     });
 
-    const engineSelect = screen.getByDisplayValue(
-      "DeepSeek native search (experimental) — full model-call latency and token cost",
-    );
-    expect(engineSelect).toBeTruthy();
-    expect(screen.getByText("Ready — securely reusing the official DeepSeek key.")).toBeTruthy();
-
-    fireEvent.change(engineSelect, { target: { value: "tavily" } });
-    expect(onSave).toHaveBeenCalledWith({ webSearchEngine: "tavily" });
-
-    fireEvent.change(engineSelect, { target: { value: "deepseek-native" } });
-    const keyInput = screen.getByLabelText("DeepSeek native search API key");
-    fireEvent.change(keyInput, { target: { value: "  ds-search-key  " } });
-    fireEvent.click(within(keyInput.parentElement!).getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalledWith({ deepseekSearchApiKey: "ds-search-key" });
+    expect(screen.getByText("DeepSeek Web Tools")).toBeTruthy();
+    expect(screen.queryByDisplayValue("DeepSeek Web Tools")).toBeNull();
+    expect(screen.getByText(/Search tokens count toward this session/)).toBeTruthy();
+    expect(screen.queryByLabelText("DeepSeek Web Tools API key")).toBeNull();
   });
 
   it("toggles the desktop pet and selects a preset from the pets page", () => {

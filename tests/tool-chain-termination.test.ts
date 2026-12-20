@@ -14,6 +14,7 @@ import type { DispatchContext } from "../src/loop/dispatch.js";
 import type { LoopEvent } from "../src/loop/types.js";
 import { ImmutablePrefix } from "../src/memory/runtime.js";
 import { generateSessionTitle, shouldAutoNameSession } from "../src/session-title.js";
+import { SessionStats } from "../src/telemetry/stats.js";
 import type { ToolCall } from "../src/types.js";
 
 const ctx = { model: "mock", prefixHash: "mock", reasoningEffort: "high" } as const;
@@ -166,7 +167,9 @@ async function runHost(
     planTotalSteps: 0,
   };
   let returned = false;
+  const emitUsageHistory = vi.fn();
   const loop = actualLoop ?? {
+    stats: new SessionStats(),
     client: { supportsImages: () => false },
     async *step() {
       try {
@@ -222,6 +225,7 @@ async function runHost(
     desktopHelpContext: () => ({}),
     tabContext: { run: async (_id: string, fn: () => Promise<void>) => fn() },
     emit,
+    emitUsageHistory,
     emitCtxBreakdown: () => {},
     emitSessions: () => {},
     emitBalance: async () => {},
@@ -233,7 +237,7 @@ async function runHost(
     tabs: new Map([[tab.id, tab]]),
   });
   await runTurn(tab, "go");
-  return { emitted, returned, admission, eventizer };
+  return { emitted, returned, admission, eventizer, emitUsageHistory };
 }
 
 function titleHost() {
@@ -440,6 +444,11 @@ describe("stage 3 complete tool termination regressions", { retry: 0 }, () => {
       try {
         const { loop, fetcher } = makeStreamingLoop("host-abort");
         const first = await runHost("stop", loop, stopAt);
+        expect(first.emitUsageHistory).toHaveBeenCalledTimes(1);
+        expect(first.emitUsageHistory).toHaveBeenCalledWith(
+          expect.anything(),
+          loop.stats.sessionUsage(),
+        );
         expect(fetcher).toHaveBeenCalledTimes(1);
         expect(first.emitted.filter((event) => event.type === "tool.result")).toHaveLength(1);
         expect(first.emitted.filter((event) => event.type === "$turn_complete")).toHaveLength(1);

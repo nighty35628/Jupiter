@@ -14,6 +14,7 @@ vi.mock("../src/config.js", async (importOriginal) => {
     webSearchEngine: () => actual.webSearchEngine(state.path),
     webFetchEngine: () => actual.webFetchEngine(state.path),
     webSearchEndpoint: () => actual.webSearchEndpoint(state.path),
+    resolveDeepSeekNativeCredential: () => actual.resolveDeepSeekNativeCredential(state.path),
     resolveDeepSeekSearchCredential: () => actual.resolveDeepSeekSearchCredential(state.path),
   };
 });
@@ -25,6 +26,7 @@ beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "jupiter-engine-entrances-"));
   state.path = join(directory, "config.json");
   writeConfig({
+    apiKey: "main-key",
     deepseekSearchApiKey: "dedicated-key",
     webSearchEngine: "bing",
     webFetchEngine: "http",
@@ -37,9 +39,9 @@ function command(args: string[]) {
 }
 
 describe("web engine owned entrances", () => {
-  it("selects direct search without changing explicit HTTP fetch", async () => {
+  it("ignores direct search overrides without changing HTTP fetch", async () => {
     await command(["deepseek"]);
-    expect(readConfig()).toMatchObject({ webSearchEngine: "deepseek", webFetchEngine: "http" });
+    expect(readConfig()).toMatchObject({ webSearchEngine: "bing", webFetchEngine: "http" });
   });
   it.each(["legacy", "http", "ollama", "deepseek"])(
     "persists fetch mode %s independently",
@@ -57,20 +59,24 @@ describe("web engine owned entrances", () => {
       webFetchEngine: "http",
     });
   });
-  it("keeps the legacy native engine selectable", async () => {
-    await command(["deepseek-native"]);
-    expect(readConfig().webSearchEngine).toBe("deepseek-native");
+  it("rejects inline keys for Web Tools and keeps the main credential", async () => {
+    await command(["deepseek-native", "unused"]);
+    expect(readConfig()).toMatchObject({ webSearchEngine: "bing", apiKey: "main-key" });
   });
-  it("includes direct and fetch modes in CLI help", async () => {
+  it("ignores native overrides", async () => {
+    await command(["deepseek-native"]);
+    expect(readConfig().webSearchEngine).toBe("bing");
+  });
+  it("explains automatic routing and fetch modes in CLI help", async () => {
     const output = await command([]);
-    expect(output?.info).toContain("/search-engine deepseek");
+    expect(output?.info).toContain("Bing");
     expect(output?.info).toContain("/search-engine fetch legacy|http|ollama|deepseek");
   });
   it("offers independent choices and dedicated key entry in shared desktop settings", () => {
     const source = readFileSync("desktop/src/ui/settings.tsx", "utf8");
     expect(source).toContain('value={settings.webFetchEngine ?? "legacy"}');
-    expect(source).toContain("webSearchEngine: e.target.value as WebSearchEngine");
+    expect(source).not.toContain("webSearchEngine: e.target.value as WebSearchEngine");
     expect(source).toContain("webFetchEngine: e.target.value as WebFetchEngine");
-    expect(source).toContain('engineOverride="deepseek"');
+    expect(source).toContain('engine="deepseek"');
   });
 });

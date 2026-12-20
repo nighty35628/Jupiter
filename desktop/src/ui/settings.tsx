@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { WebSearchEngine, WebFetchEngine } from "../../../src/tools/web-config";
+import type { WebFetchEngine } from "../../../src/tools/web-config";
 import {
   acknowledgeProviderDraft, createProviderDraft, editProviderDraft, refreshProviderDraft,
   type ProviderDraft, type ProviderDraftValues, type ProviderRequestStatus,
@@ -1549,33 +1549,14 @@ export function WebSearchSection({
       <div className="setting-row">
         <div className="l">
           <div className="n">{t("settings.webSearchEngine")}</div>
-          <div className="h">{t("settings.webSearchEngineNote")}</div>
+          <div className="h" role="status">
+            {(settings.webSearchEngine ?? "deepseek-native") === "deepseek-native"
+              ? deepSeekNativeCredentialHint(settings.deepseekNativeCredentialStatus)
+              : t("settings.webSearchEngineNote")}
+          </div>
         </div>
-        <select
-          className="field"
-          aria-label={t("settings.webSearchEngine")}
-          value={settings.webSearchEngine ?? "bing"}
-          onChange={(e) =>
-            onSave({
-              webSearchEngine: e.target.value as WebSearchEngine,
-            })
-          }
-        >
-          <option value="bing">{t("settings.webSearchEngineBing")}</option>
-          <option value="bing-intl">{t("settings.webSearchEngineBingIntl")}</option>
-          <option value="searxng">{t("settings.webSearchEngineSearxng")}</option>
-          <option value="metaso">{t("settings.webSearchEngineMetaso")}</option>
-          <option value="baidu">{t("settings.webSearchEngineBaidu")}</option>
-          <option value="tavily">{t("settings.webSearchEngineTavily")}</option>
-          <option value="perplexity">{t("settings.webSearchEnginePerplexity")}</option>
-          <option value="exa">{t("settings.webSearchEngineExa")}</option>
-          <option value="brave">{t("settings.webSearchEngineBrave")}</option>
-          <option value="ollama">{t("settings.webSearchEngineOllama")}</option>
-          <option value="deepseek-native">{t("settings.webSearchEngineDeepSeekNative")}</option>
-          <option value="deepseek">{t("settings.webSearchEngineDeepSeek")}</option>
-        </select>
+        <span>{settings.webSearchEngine === "bing" ? "Bing" : t("settings.webSearchEngineDeepSeekNative")}</span>
       </div>
-      <WebSearchEngineCredentials settings={settings} onSave={onSave} />
       <div className="setting-row">
         <div className="l">
           <div className="n">{t("settings.webFetchEngine")}</div>
@@ -1590,10 +1571,10 @@ export function WebSearchSection({
           <option value="deepseek">{t("settings.webFetchEngineDeepSeek")}</option>
         </select>
       </div>
-      {settings.webFetchEngine === "deepseek" && settings.webSearchEngine !== "deepseek" && settings.webSearchEngine !== "deepseek-native"
-        ? <WebSearchEngineCredentials settings={settings} onSave={onSave} engineOverride="deepseek" /> : null}
-      {settings.webFetchEngine === "ollama" && settings.webSearchEngine !== "ollama"
-        ? <WebSearchEngineCredentials settings={settings} onSave={onSave} engineOverride="ollama" /> : null}
+      {settings.webFetchEngine === "deepseek"
+        ? <WebFetchCredentials settings={settings} onSave={onSave} engine="deepseek" /> : null}
+      {settings.webFetchEngine === "ollama"
+        ? <WebFetchCredentials settings={settings} onSave={onSave} engine="ollama" /> : null}
     </section>
   );
 }
@@ -2122,106 +2103,29 @@ function PageAppearance({
   );
 }
 
-const SEARCH_ENGINE_API_KEY_FIELDS: ReadonlyArray<{
-  engine:
-    | "metaso"
-    | "baidu"
-    | "tavily"
-    | "perplexity"
-    | "exa"
-    | "brave"
-    | "ollama"
-    | "deepseek"
-    | "deepseek-native";
-  patchKey:
-    | "metasoApiKey"
-    | "baiduApiKey"
-    | "tavilyApiKey"
-    | "perplexityApiKey"
-    | "exaApiKey"
-    | "braveApiKey"
-    | "ollamaApiKey"
-    | "deepseekSearchApiKey";
-  signupUrl: string;
-}> = [
-  {
-    engine: "metaso",
-    patchKey: "metasoApiKey",
-    signupUrl: "https://metaso.cn/settings/api",
-  },
-  {
-    engine: "baidu",
-    patchKey: "baiduApiKey",
-    signupUrl: "https://cloud.baidu.com/doc/qianfan/s/2mh4su4uy",
-  },
-  {
-    engine: "tavily",
-    patchKey: "tavilyApiKey",
-    signupUrl: "https://app.tavily.com",
-  },
-  {
-    engine: "perplexity",
-    patchKey: "perplexityApiKey",
-    signupUrl: "https://www.perplexity.ai/settings/api",
-  },
-  {
-    engine: "exa",
-    patchKey: "exaApiKey",
-    signupUrl: "https://dashboard.exa.ai/api-keys",
-  },
-  {
-    engine: "brave",
-    patchKey: "braveApiKey",
-    signupUrl: "https://brave.com/search/api/",
-  },
-  {
-    engine: "ollama",
-    patchKey: "ollamaApiKey",
-    signupUrl: "https://ollama.com/settings/keys",
-  },
-  {
-    engine: "deepseek-native",
-    patchKey: "deepseekSearchApiKey",
-    signupUrl: "https://platform.deepseek.com/api_keys",
-  },
-  {
-    engine: "deepseek",
-    patchKey: "deepseekSearchApiKey",
-    signupUrl: "https://platform.deepseek.com/api_keys",
-  },
-];
+const FETCH_CREDENTIALS = {
+  ollama: { patchKey: "ollamaApiKey", signupUrl: "https://ollama.com/settings/keys" },
+  deepseek: { patchKey: "deepseekSearchApiKey", signupUrl: "https://platform.deepseek.com/api_keys" },
+} as const;
 
-function WebSearchEngineCredentials({
+function WebFetchCredentials({
   settings,
   onSave,
-  engineOverride,
+  engine,
 }: {
   settings: SettingsType;
   onSave: (patch: SettingsPatch) => void;
-  engineOverride?: "deepseek" | "ollama";
+  engine: "deepseek" | "ollama";
 }) {
-  const engine = engineOverride ?? settings.webSearchEngine ?? "bing";
-  if (engine === "bing" || engine === "bing-intl") return null;
-  if (engine === "searxng") {
-    return <SearxngEndpointRow settings={settings} onSave={onSave} />;
-  }
-  const field = SEARCH_ENGINE_API_KEY_FIELDS.find((f) => f.engine === engine);
-  if (!field) return null;
+  const field = FETCH_CREDENTIALS[engine];
   const prefix =
-    engine === "deepseek-native" || engine === "deepseek"
-      ? settings.webSearchApiKeys?.deepseekNative
-      : settings.webSearchApiKeys?.[engine];
-  const statusHint =
-    engine === "deepseek-native"
-      ? deepSeekNativeCredentialHint(settings.deepseekNativeCredentialStatus, prefix)
-      : undefined;
+    engine === "deepseek" ? settings.webSearchApiKeys?.deepseekNative : settings.webSearchApiKeys?.[engine];
   return (
     <WebSearchApiKeyRow
       engine={engine}
       patchKey={field.patchKey}
       signupUrl={field.signupUrl}
       prefix={prefix}
-      statusHint={statusHint}
       onSave={onSave}
     />
   );
@@ -2229,18 +2133,11 @@ function WebSearchEngineCredentials({
 
 function deepSeekNativeCredentialHint(
   status: SettingsType["deepseekNativeCredentialStatus"],
-  prefix?: string,
-): string | undefined {
-  if (!status) return undefined;
-  if (status.state === "ready_reusing_main_key") {
+): string {
+  if (!status || status.state === "ready_reusing_main_key") {
     return t("settings.deepSeekNativeCredentialReusingMain");
   }
-  if (status.state === "ready_with_dedicated_key") {
-    return prefix
-      ? t("settings.apiKeySet", { prefix })
-      : t("settings.deepSeekNativeCredentialDedicated");
-  }
-  if (status.state === "needs_dedicated_key") {
+  if (status.state === "unsupported_endpoint") {
     return t("settings.deepSeekNativeCredentialNeeded");
   }
   if (status.state === "last_request_failed") {
@@ -2249,68 +2146,17 @@ function deepSeekNativeCredentialHint(
   return t("settings.deepSeekNativeCredentialUnavailable");
 }
 
-function SearxngEndpointRow({
-  settings,
-  onSave,
-}: {
-  settings: SettingsType;
-  onSave: (patch: SettingsPatch) => void;
-}) {
-  const [draft, setDraft] = useState(settings.webSearchEndpoint ?? "");
-  useEffect(() => {
-    setDraft(settings.webSearchEndpoint ?? "");
-  }, [settings.webSearchEndpoint]);
-  return (
-    <div className="setting-row">
-      <div className="l">
-        <div className="n">{t("settings.webSearchEndpoint")}</div>
-        <div className="h">{t("settings.webSearchEndpointHint")}</div>
-      </div>
-      <input
-        className="field mono"
-        value={draft}
-        placeholder="http://localhost:8080"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
-          const next = draft.trim();
-          if (next === (settings.webSearchEndpoint ?? "")) return;
-          onSave({ webSearchEndpoint: next || null });
-        }}
-      />
-    </div>
-  );
-}
-
 function WebSearchApiKeyRow({
   engine,
   patchKey,
   signupUrl,
   prefix,
-  statusHint,
   onSave,
 }: {
-  engine:
-    | "metaso"
-    | "baidu"
-    | "tavily"
-    | "perplexity"
-    | "exa"
-    | "brave"
-    | "ollama"
-    | "deepseek"
-    | "deepseek-native";
-  patchKey:
-    | "metasoApiKey"
-    | "baiduApiKey"
-    | "tavilyApiKey"
-    | "perplexityApiKey"
-    | "exaApiKey"
-    | "braveApiKey"
-    | "ollamaApiKey"
-    | "deepseekSearchApiKey";
+  engine: keyof typeof FETCH_CREDENTIALS;
+  patchKey: "ollamaApiKey" | "deepseekSearchApiKey";
   signupUrl: string;
   prefix?: string;
-  statusHint?: string;
   onSave: (patch: SettingsPatch) => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -2320,8 +2166,7 @@ function WebSearchApiKeyRow({
       <div className="l">
         <div className="n">{label}</div>
         <div className="h">
-          {statusHint ??
-            (prefix ? t("settings.apiKeySet", { prefix }) : t("settings.apiKeyNotSet"))}{" "}
+          {prefix ? t("settings.apiKeySet", { prefix }) : t("settings.apiKeyNotSet")}{" "}
           <a
             href={signupUrl}
             target="_blank"

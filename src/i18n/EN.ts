@@ -457,8 +457,8 @@ export const EN: TranslationSchema = {
     },
     "search-engine": {
       description:
-        "switch web search backend — bing (default, works from CN without proxy), bing-intl (international index), searxng (self-hosted), metaso (free 100/d), baidu (Baidu AI Search, free 1500/mo per docs), tavily (free 1000/mo), perplexity (AI-native), exa (AI-native), brave (independent index), or ollama (Ollama cloud web search)",
-      argsHint: "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama> [<key>]",
+        "Official DeepSeek connections use DeepSeek Web Tools. Third-party connections use Bing.",
+      argsHint: "[fetch legacy|http|ollama|deepseek]",
     },
   },
   wizard: {
@@ -1348,62 +1348,11 @@ export const EN: TranslationSchema = {
     },
     webSearchEngine: {
       currentEngine: "Current web search engine: {engine}",
-      endpoint: "SearXNG endpoint: {url}",
-      usageHeader: "Usage:",
-      usageBing:
-        "  /search-engine bing              use Bing (default, works from CN without proxy)",
-      usageBingIntl:
-        "  /search-engine bing-intl          use Bing international (www.bing.com, indexes GitHub/Wikipedia/Stack Overflow)",
-      usageSearxng: "  /search-engine searxng            use SearXNG at default endpoint",
-      usageSearxngUrl: "  /search-engine searxng <url>      use SearXNG at custom endpoint",
-      usageMetaso:
-        "  /search-engine metaso              use Metaso API (100/d free, configure your own API key for more)",
-      usageBaidu:
-        "  /search-engine baidu               use Baidu AI Search API (free 1500/mo in Baidu docs — set BAIDU_API_KEY or QIANFAN_API_KEY)",
-      usageTavily:
-        "  /search-engine tavily              use Tavily API (LLM-friendly, free 1000/mo — set TAVILY_API_KEY or tavilyApiKey in config; get one at https://tavily.com)",
-      usagePerplexity:
-        "  /search-engine perplexity          use Perplexity AI (AI-native answer + citations — set PERPLEXITY_API_KEY or perplexityApiKey in config; get one at https://perplexity.ai/settings/api)",
-      usageExa:
-        "  /search-engine exa                 use Exa API (AI-native answer + citations, free 1000/mo — set EXA_API_KEY or exaApiKey in config; sign up at https://exa.ai)",
-      usageOllama:
-        "  /search-engine ollama              use Ollama cloud web search — set OLLAMA_API_KEY or ollamaApiKey in config; get one at https://ollama.com/settings/keys",
-      usageBrave:
-        "  /search-engine brave               use Brave Search API (independent index, free 2000/mo — set BRAVE_SEARCH_API_KEY or braveApiKey in config; get one at https://brave.com/search/api/)",
-      usageDeepSeek:
-        "  /search-engine deepseek            Direct DeepSeek Search API (per request)",
       fetchUsage:
         "Fetch: {engine}. /search-engine fetch legacy|http|ollama|deepseek (remote Fetch sends URLs to that service)",
       fetchConfirmed: "Fetch engine: {engine}",
-      usageDeepSeekNative:
-        "  /search-engine deepseek-native     use DeepSeek native search (experimental; full model-call cost)",
-      alias: "Alias: /se",
-      searxngInfo:
-        "SearXNG is a self-hosted metasearch engine (https://github.com/searxng/searxng).",
-      searxngInstall: "Install it with:  docker run -d -p 8080:8080 searxng/searxng",
-      switched: 'Switched web search engine to "{engine}".{note}',
-      switchedSearxngNote: " Make sure SearXNG is running at {endpoint}.",
-      switchedMetasoNote:
-        " There is a daily quota of 100 (configure your own API key for higher limits).",
-      switchedBaiduNote:
-        " Set BAIDU_API_KEY, QIANFAN_API_KEY, or `baiduApiKey` in config; Baidu docs list 1500 free searches per month.",
-      switchedTavilyNote:
-        " Set TAVILY_API_KEY or `tavilyApiKey` in config; free 1000/mo at https://tavily.com.",
-      switchedPerplexityNote:
-        " Set PERPLEXITY_API_KEY or `perplexityApiKey` in config; get one at https://perplexity.ai/settings/api.",
-      switchedExaNote: " Set EXA_API_KEY or `exaApiKey` in config; sign up at https://exa.ai.",
-      switchedOllamaNote:
-        " Set OLLAMA_API_KEY or `ollamaApiKey` in config; get one at https://ollama.com/settings/keys.",
-      switchedBraveNote:
-        " Set BRAVE_SEARCH_API_KEY (or BRAVE_API_KEY) or `braveApiKey` in config; free 2000/mo at https://brave.com/search/api/.",
-      keyNeeded:
-        'No API key configured for "{engine}".\n\n  1. Set the {envVar} environment variable\n  2. Or add "{configKey}" to ~/.jupiter/config.json\n\nThen retry /search-engine {engine}.',
-      keyInlineRejected:
-        "API keys are not accepted in slash commands because command history is persisted. Configure {envVar} or use Settings instead.",
-      keySaved: " API key saved to config.",
-      confirmed:
-        'Web search engine set to "{engine}"{detail}. Next assistant turn will pick up the change.',
-      confirmedDetail: " ({endpoint})",
+      automatic:
+        "Official DeepSeek connections use DeepSeek Web Tools. Third-party connections use Bing.",
     },
     skill: {
       listEmpty: "no skills found. Jupiter reads skills from:",
@@ -1713,46 +1662,44 @@ export const EN: TranslationSchema = {
   },
   webErrors: {
     status:
-      "web_search {status} \u2014 try: the search backend returned an error; rephrase the query, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+      "web_search {status} \u2014 try: the search backend returned an error; rephrase the query",
     rateLimit429:
       "web_search 429 \u2014 try: wait 10s before retrying, or rephrase the query; the search backend is rate-limiting this client",
     forbidden403:
-      "web_search 403 \u2014 try: the search backend is blocking this client; switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama, or wait and retry later",
+      "web_search 403 \u2014 try: the search backend is blocking this client; wait and retry later",
     serverError5xx:
       "web_search {status} \u2014 try: open the search URL in a browser; if it loads this is transient and a retry in 30s may help",
     bingBlocked:
-      "web_search: Bing anti-bot page \u2014 rate-limited or blocked \u2014 try: wait 30s and retry, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+      "web_search: Bing anti-bot page \u2014 rate-limited or blocked \u2014 try: wait 30s and retry",
     bingNoResults:
-      "web_search: 0 results but response doesn't look like a real empty page ({chars} chars, first 120: {preview}) \u2014 try: rephrase the query with simpler terms, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+      "web_search: 0 results but response doesn't look like a real empty page ({chars} chars, first 120: {preview}) \u2014 try: rephrase the query with simpler terms",
     invalidEndpoint:
       'web_search: invalid SearXNG endpoint "{endpoint}" \u2014 try: set a valid URL with /search-endpoint http://host:port',
     endpointMustBeHttp:
       "web_search: SearXNG endpoint must be http(s), got {protocol} \u2014 try: set a valid URL with /search-endpoint http://host:port",
     cannotReach:
-      "web_search: Cannot reach SearXNG server at {endpoint} \u2014 try: install and start SearXNG (https://github.com/searxng/searxng, e.g. `docker run -d -p 8080:8080 searxng/searxng`), or switch to another engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+      "web_search: Cannot reach SearXNG server at {endpoint} \u2014 try: install and start SearXNG (https://github.com/searxng/searxng, e.g. `docker run -d -p 8080:8080 searxng/searxng`)",
     searxngNoResults:
-      "web_search: 0 results but SearXNG response doesn't look like an empty results page ({chars} chars) \u2014 try: rephrase the query with simpler terms, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+      "web_search: 0 results but SearXNG response doesn't look like an empty results page ({chars} chars) \u2014 try: rephrase the query with simpler terms",
     metasoMissingKey:
-      "web_search: Metaso requires an API key \u2014 set METASO_API_KEY or configure one with /search-engine metaso <key>. Get one at https://metaso.cn/search-api/playground",
+      "web_search: Metaso requires an API key \u2014 set METASO_API_KEY. Get one at https://metaso.cn/search-api/playground",
     metasoDailyLimit:
       "web_search: Metaso daily search limit reached \u2014 set METASO_API_KEY or get a key at https://metaso.cn/search-api/playground",
     metasoUnauthorized:
       "web_search: Metaso API key rejected \u2014 check METASO_API_KEY or get one at https://metaso.cn/search-api/playground",
     metasoRateLimit:
       "web_search: Metaso rate-limited \u2014 wait and retry, or get your own API key at https://metaso.cn/search-api/playground",
-    metasoServerError:
-      "web_search: Metaso server error ({status}) \u2014 try again later, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+    metasoServerError: "web_search: Metaso server error ({status}) \u2014 try again later",
     metasoParseError:
       "web_search: Metaso returned unparseable response (HTTP {status}) \u2014 try again later",
     metasoApiError: "web_search: Metaso API error (code {code}: {message}) \u2014 try again later",
     baiduMissingKey:
-      "web_search: Baidu AI Search requires an API key \u2014 set BAIDU_API_KEY or QIANFAN_API_KEY env var, configure `baiduApiKey` in ~/.jupiter/config.json, or run /search-engine baidu <key>. Get one from Baidu Cloud Qianfan.",
+      "web_search: Baidu AI Search requires an API key \u2014 set BAIDU_API_KEY or QIANFAN_API_KEY env var or configure `baiduApiKey` in ~/.jupiter/config.json. Get one from Baidu Cloud Qianfan.",
     baiduUnauthorized:
       "web_search: Baidu AI Search API key rejected \u2014 check BAIDU_API_KEY, QIANFAN_API_KEY, or `baiduApiKey`.",
     baiduRateLimit:
-      "web_search: Baidu AI Search rate-limited or quota exceeded \u2014 wait and retry, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
-    baiduServerError:
-      "web_search: Baidu AI Search server error ({status}) \u2014 try again later, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+      "web_search: Baidu AI Search rate-limited or quota exceeded \u2014 wait and retry",
+    baiduServerError: "web_search: Baidu AI Search server error ({status}) \u2014 try again later",
     baiduParseError:
       "web_search: Baidu AI Search returned an unparseable response (HTTP {status}) \u2014 try again later",
     tavilyMissingKey:
@@ -1760,19 +1707,16 @@ export const EN: TranslationSchema = {
     tavilyUnauthorized:
       "web_search: Tavily API key rejected \u2014 check TAVILY_API_KEY or get one at https://tavily.com",
     tavilyRateLimit:
-      "web_search: Tavily rate-limited or monthly quota exceeded \u2014 wait, switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama, or upgrade your Tavily plan",
-    tavilyServerError:
-      "web_search: Tavily server error ({status}) \u2014 try again later, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+      "web_search: Tavily rate-limited or monthly quota exceeded \u2014 wait or upgrade your Tavily plan",
+    tavilyServerError: "web_search: Tavily server error ({status}) \u2014 try again later",
     tavilyParseError:
       "web_search: Tavily returned unparseable response (HTTP {status}) \u2014 try again later",
     perplexityMissingKey:
       "web_search: Perplexity backend requires an API key \u2014 set PERPLEXITY_API_KEY env var or `perplexityApiKey` in ~/.jupiter/config.json; get one at https://perplexity.ai/settings/api",
     perplexityUnauthorized:
       "web_search: Perplexity API key rejected \u2014 check PERPLEXITY_API_KEY or get one at https://perplexity.ai/settings/api",
-    perplexityRateLimit:
-      "web_search: Perplexity rate-limited \u2014 wait and retry, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
-    perplexityServerError:
-      "web_search: Perplexity server error ({status}) \u2014 try again later, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+    perplexityRateLimit: "web_search: Perplexity rate-limited \u2014 wait and retry",
+    perplexityServerError: "web_search: Perplexity server error ({status}) \u2014 try again later",
     perplexityParseError:
       "web_search: Perplexity returned unparseable response (HTTP {status}) \u2014 try again later",
     exaMissingKey:
@@ -1781,8 +1725,7 @@ export const EN: TranslationSchema = {
       "web_search: Exa API key rejected \u2014 check EXA_API_KEY or get one at https://exa.ai",
     exaRateLimit:
       "web_search: Exa API rate-limited or monthly quota exceeded \u2014 wait or upgrade at https://exa.ai/pricing",
-    exaServerError:
-      "web_search: Exa server error ({status}) \u2014 try again later, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+    exaServerError: "web_search: Exa server error ({status}) \u2014 try again later",
     exaParseError:
       "web_search: Exa returned unparseable response (HTTP {status}) \u2014 try again later",
     braveMissingKey:
@@ -1791,18 +1734,15 @@ export const EN: TranslationSchema = {
       "web_search: Brave Search API key rejected \u2014 check BRAVE_SEARCH_API_KEY or get one at https://brave.com/search/api/",
     braveRateLimit:
       "web_search: Brave Search API rate-limited or monthly quota exceeded \u2014 wait or upgrade at https://brave.com/search/api/",
-    braveServerError:
-      "web_search: Brave Search server error ({status}) \u2014 try again later, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+    braveServerError: "web_search: Brave Search server error ({status}) \u2014 try again later",
     braveParseError:
       "web_search: Brave Search returned unparseable response (HTTP {status}) \u2014 try again later",
     ollamaMissingKey:
       "Ollama requires an API key \u2014 set OLLAMA_API_KEY env var or `ollamaApiKey` in ~/.jupiter/config.json; get one at https://ollama.com/settings/keys",
     ollamaUnauthorized:
       "Ollama API key rejected \u2014 check OLLAMA_API_KEY or get one at https://ollama.com/settings/keys",
-    ollamaRateLimit:
-      "Ollama rate-limited or quota exceeded \u2014 wait and retry, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
-    ollamaServerError:
-      "Ollama server error ({status}) for {url} \u2014 try again later, or switch engine with /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+    ollamaRateLimit: "Ollama rate-limited or quota exceeded \u2014 wait and retry",
+    ollamaServerError: "Ollama server error ({status}) for {url} \u2014 try again later",
     ollamaParseError:
       "Ollama returned unparseable response (HTTP {status}) for {url} \u2014 try again later",
     fetchOllamaMissingKey:

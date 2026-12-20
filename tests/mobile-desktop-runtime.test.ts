@@ -597,7 +597,8 @@ describe("trusted Android desktop backend adaptation", { retry: 0 }, () => {
       semanticEmbedding,
     });
     expect(h.bindings.writeConfig).toHaveBeenCalledTimes(1);
-    expect(h.config).toMatchObject({ webSearchEngine: "tavily", tavilyApiKey: "fake-search-key" });
+    expect(h.config.webSearchEngine).toBeUndefined();
+    expect(h.config).toMatchObject({ tavilyApiKey: "fake-search-key" });
     expect(h.bindings.saveSemanticEmbeddingConfig).toHaveBeenCalledOnce();
     expect(h.bindings.saveSemanticEmbeddingConfig).toHaveBeenCalledWith(semanticEmbedding);
   });

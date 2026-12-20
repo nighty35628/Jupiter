@@ -239,8 +239,8 @@ describe("handleSlash", () => {
       process.env.HOME = tempHome;
       process.env.USERPROFILE = tempHome;
       const result = handleSlash("search-engine", ["baidu", "test-baidu-key"], makeLoop());
-      expect(result.info).toContain("API keys are not accepted");
-      expect(result.info).toContain("BAIDU_API_KEY");
+      expect(result.info).not.toContain("test-baidu-key");
+      expect(result.info).toContain("Bing");
       const configPath = join(tempHome, ".jupiter", "config.json");
       expect(readConfig(configPath)).not.toMatchObject({ baiduApiKey: "test-baidu-key" });
       expect(existsSync(configPath)).toBe(false);
@@ -261,7 +261,7 @@ describe("handleSlash", () => {
     }
   });
 
-  it("/search-engine baidu without a key points at both supported env vars", () => {
+  it("/search-engine baidu explains automatic routing", () => {
     const tempHome = mkdtempSync(join(tmpdir(), "jupiter-slash-search-engine-"));
     const originalHome = process.env.HOME;
     const originalUserProfile = process.env.USERPROFILE;
@@ -275,7 +275,7 @@ describe("handleSlash", () => {
       // biome-ignore lint/performance/noDelete: env var must be absent, not "undefined"
       delete process.env.QIANFAN_API_KEY;
       const result = handleSlash("search-engine", ["baidu"], makeLoop());
-      expect(result.info).toContain("BAIDU_API_KEY or QIANFAN_API_KEY");
+      expect(result.info).toContain("Bing");
     } finally {
       if (originalHome === undefined) {
         // biome-ignore lint/performance/noDelete: env var must be absent, not "undefined"

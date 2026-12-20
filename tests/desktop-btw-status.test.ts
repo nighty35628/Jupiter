@@ -303,3 +303,31 @@ describe("desktop settings revisions", () => {
     expect(authoritative.settings?.webSearchEngine).toBe("tavily");
   });
 });
+
+describe("live session usage after Web Tools", () => {
+  it("replaces totals idempotently without changing context size or last model call", () => {
+    const state = makeState();
+    state.usage.liveLogTokens = 7;
+    state.usage.lastCallCacheHit = 40;
+    const event = {
+      type: "$usage_history" as const,
+      generatedAt: 1,
+      recordCount: 2,
+      months: [],
+      sessionUsage: {
+        cacheHitTokens: 43,
+        cacheMissTokens: 72,
+        totalCompletionTokens: 14,
+        totalCostUsd: 0.01,
+      },
+    };
+    const next = reduce(state, { t: "incoming", event });
+    const replay = reduce(next, { t: "incoming", event });
+    expect(replay.usage).toMatchObject({
+      ...event.sessionUsage,
+      totalPromptTokens: 115,
+      liveLogTokens: 7,
+      lastCallCacheHit: 40,
+    });
+  });
+});

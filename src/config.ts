@@ -35,12 +35,7 @@ import {
   type ToolRateLimitConfig,
   normalizeToolRateLimitConfig,
 } from "./tools/rate-limit.js";
-import {
-  type WebFetchEngine,
-  type WebSearchEngine,
-  isWebFetchEngine,
-  isWebSearchEngine,
-} from "./tools/web-config.js";
+import { type WebFetchEngine, type WebSearchEngine, isWebFetchEngine } from "./tools/web-config.js";
 export {
   type WebSearchEngine,
   type WebFetchEngine,
@@ -58,19 +53,6 @@ export type ProviderDialectPreference = "auto" | "deepseek" | "openai-compatible
 export function webFetchEngine(path: string = defaultConfigPath()): WebFetchEngine {
   const value = readConfig(path).webFetchEngine;
   return isWebFetchEngine(value) ? value : "legacy";
-}
-
-export function saveWebSearchEngine(
-  engine: unknown,
-  path: string = defaultConfigPath(),
-): WebSearchEngine {
-  if (!isWebSearchEngine(engine)) {
-    throw new Error(`unsupported web search engine: ${String(engine)}`);
-  }
-  const cfg = readConfig(path);
-  cfg.webSearchEngine = engine;
-  writeConfig(cfg, path);
-  return engine;
 }
 
 export const DEFAULT_MODEL = DEEPSEEK_DEFAULT_MODEL;
@@ -279,7 +261,7 @@ export interface JupiterConfig {
   session?: string | null;
   setupCompleted?: boolean;
   search?: boolean;
-  /** Web search engine backend: "bing" (default, scrapes cn.bing.com), "bing-intl" (www.bing.com, indexes international sites), "searxng" (self-hosted SearXNG), "metaso" (Metaso API), "baidu" (Baidu AI Search API), "tavily" (LLM-friendly API, free tier), "perplexity" (Perplexity AI), "exa" (Exa API), "brave" (Brave Search API), or "ollama" (Ollama cloud web search). */
+  /** Legacy setting retained for config round trips. Search follows the active model endpoint. */
   webSearchEngine?: WebSearchEngine;
   webFetchEngine?: WebFetchEngine;
   /** Base URL for SearXNG instance (default http://localhost:8080). */
@@ -298,7 +280,7 @@ export interface JupiterConfig {
   ollamaApiKey?: string;
   /** Brave Search API key. Falls back to BRAVE_SEARCH_API_KEY env var. Free 2000/mo signup at https://brave.com/search/api/ */
   braveApiKey?: string;
-  /** Dedicated key for DeepSeek native search. Falls back to DEEPSEEK_SEARCH_API_KEY. */
+  /** Optional key for the direct DeepSeek Search/Fetch service only. Web Tools uses the model client. */
   deepseekSearchApiKey?: string;
 
   /** TUI mouse-wheel scrolling via SGR mouse tracking. Default true. Set false to fall back to native terminal drag-select for copy (then wheel is terminal-dependent — most terminals translate wheel→arrow in alt-screen, some don't). */
@@ -560,14 +542,23 @@ export function resolveDeepSeekSearchCredential(
     return { state: "ready_with_dedicated_key", apiKey: dedicated, source: "dedicated" };
   }
 
-  const endpoint = loadEndpoint(path);
-  if (!isStrictOfficialDeepSeekEndpoint(endpoint.baseUrl)) {
-    return { state: "needs_dedicated_key" };
-  }
-  if (endpoint.apiKey) {
-    return { state: "ready_reusing_main_key", apiKey: endpoint.apiKey, source: "main" };
-  }
-  return { state: "unavailable" };
+  const main = resolveDeepSeekNativeCredential(path);
+  return main.state === "unsupported_endpoint" ? { state: "needs_dedicated_key" } : main;
+}
+
+export type DeepSeekNativeCredential =
+  | { state: "ready_reusing_main_key"; apiKey: string; source: "main" }
+  | { state: "unsupported_endpoint"; apiKey?: never; source?: never }
+  | { state: "unavailable"; apiKey?: never; source?: never };
+
+/** Web Tools is a model call. Only the direct Search/Fetch service accepts a separate key. */
+export function resolveDeepSeekNativeCredential(
+  path: string = defaultConfigPath(),
+  endpoint: ResolvedEndpoint = loadEndpoint(path),
+): DeepSeekNativeCredential {
+  if (!isStrictOfficialDeepSeekEndpoint(endpoint.baseUrl)) return { state: "unsupported_endpoint" };
+  if (!endpoint.apiKey?.trim()) return { state: "unavailable" };
+  return { state: "ready_reusing_main_key", apiKey: endpoint.apiKey, source: "main" };
 }
 
 const DEFAULT_OLLAMA_URL = "http://localhost:11434";
@@ -1452,23 +1443,11 @@ export function loadJavaSourceEnabled(path: string = defaultConfigPath()): boole
   return cfg === true;
 }
 
-export function webSearchEngine(path: string = defaultConfigPath()): WebSearchEngine {
-  const cfg = readConfig(path).webSearchEngine;
-  if (cfg === "bing-intl") return "bing-intl";
-  if (cfg === "searxng") return "searxng";
-  if (cfg === "metaso") return "metaso";
-  if (cfg === "baidu") return "baidu";
-  if (cfg === "tavily") return "tavily";
-  if (cfg === "perplexity") return "perplexity";
-  if (cfg === "exa") return "exa";
-  if (cfg === "brave") return "brave";
-  if (cfg === "ollama") return "ollama";
-  if (cfg === "deepseek") return "deepseek";
-  if (cfg === "deepseek-native") return "deepseek-native";
-  // Any other value (including legacy "mojeek" from configs predating the
-  // engine swap) falls through to bing. Read-only — we never rewrite the
-  // user's config, so `/search-engine mojeek` later still rejects loudly.
-  return "bing";
+export function webSearchEngine(
+  path: string = defaultConfigPath(),
+  endpoint: ResolvedEndpoint = loadEndpoint(path),
+): WebSearchEngine {
+  return isStrictOfficialDeepSeekEndpoint(endpoint.baseUrl) ? "deepseek-native" : "bing";
 }
 
 export function webSearchEndpoint(path: string = defaultConfigPath()): string {

@@ -4,11 +4,9 @@ import {
   type EditMode,
   REASONING_EFFORT_VALUES,
   type ReasoningEffort,
-  WEB_SEARCH_ENGINES,
   isPlausibleKey,
   isReasoningEffort,
   isWebFetchEngine,
-  isWebSearchEngine,
   loadBaiduApiKey,
   loadDeepSeekSearchApiKey,
   loadModel,
@@ -23,6 +21,7 @@ import {
 } from "../../config.js";
 import { getLanguage, getSupportedLanguages, setLanguage } from "../../i18n/index.js";
 import type { LanguageCode } from "../../i18n/types.js";
+import { deepSeekNativeCredentialStatus } from "../../tools/web.js";
 import type { DashboardContext } from "../context.js";
 import type { ApiResult } from "../router.js";
 
@@ -33,7 +32,6 @@ interface SettingsBody {
   editMode?: unknown;
   reasoningEffort?: unknown;
   search?: unknown;
-  webSearchEngine?: unknown;
   webFetchEngine?: unknown;
   baiduApiKey?: unknown;
   deepseekSearchApiKey?: unknown;
@@ -83,6 +81,7 @@ export async function handleSettings(
         search: cfg.search !== false,
         webSearchEngine: readWebSearchEngine(ctx.configPath),
         webFetchEngine: readWebFetchEngine(ctx.configPath),
+        deepseekNativeCredentialStatus: deepSeekNativeCredentialStatus(ctx.configPath),
         webSearchApiKeys: {
           baidu: baiduApiKey ? redactKey(baiduApiKey) : undefined,
           deepseekNative: deepseekSearchApiKey ? redactKey(deepseekSearchApiKey) : undefined,
@@ -106,7 +105,6 @@ export async function handleSettings(
           baseUrl: "next-session",
           reasoningEffort: "next-turn",
           search: "next-session",
-          webSearchEngine: "next-turn",
           webFetchEngine: "next-turn",
           model: "next-turn",
           budgetUsd: "live",
@@ -178,18 +176,6 @@ export async function handleSettings(
       }
       cfg.search = fields.search;
       changed.push("search");
-    }
-    if (fields.webSearchEngine !== undefined) {
-      if (!isWebSearchEngine(fields.webSearchEngine)) {
-        return {
-          status: 400,
-          body: {
-            error: `webSearchEngine must be ${WEB_SEARCH_ENGINES.join(" | ")}`,
-          },
-        };
-      }
-      cfg.webSearchEngine = fields.webSearchEngine;
-      changed.push("webSearchEngine");
     }
     if (fields.webFetchEngine !== undefined) {
       if (!isWebFetchEngine(fields.webFetchEngine)) {

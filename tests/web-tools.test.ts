@@ -365,7 +365,13 @@ describe("web_research tool", () => {
 
     try {
       const registry = new ToolRegistry();
-      registerWebTools(registry);
+      writeConfig(
+        { baseUrl: "https://gateway.example/v1", webSearchEngine: "bing" },
+        "/tmp/jupiter-web-tools-research-test-config.json",
+      );
+      registerWebTools(registry, {
+        configPath: "/tmp/jupiter-web-tools-research-test-config.json",
+      });
       const out = await registry.dispatch(
         "web_research",
         JSON.stringify({ query: "alpha beta", topK: 3, maxFetches: 2, maxCharsPerPage: 120 }),
@@ -1408,6 +1414,10 @@ describe("registerWebTools", () => {
     ) as unknown as typeof fetch;
     try {
       const registry = new ToolRegistry();
+      writeConfig(
+        { baseUrl: "https://gateway.example/v1", webSearchEngine: "bing" },
+        isolatedConfigPath,
+      );
       registerWebTools(registry, { configPath: isolatedConfigPath });
       const out = await registry.dispatch(
         "web_search",
@@ -1466,11 +1476,8 @@ describe("registerWebTools", () => {
       );
     }) as unknown as typeof fetch;
     try {
-      const registry = new ToolRegistry();
-      registerWebTools(registry, { configPath });
-      const out = await registry.dispatch(
-        "web_search",
-        JSON.stringify({ query: "jupiter", topK: 2 }),
+      const out = JSON.stringify(
+        await webSearch("jupiter", { engine: "ollama", configPath, topK: 2 }),
       );
       expect(out).toContain("https://example.com/r");
       expect(out).toContain("Result body");

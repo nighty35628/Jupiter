@@ -79,17 +79,29 @@ async function render(settings: object) {
 describe("independent web engine settings controls", () => {
   it("preserves defaults and submits the selected engine only", async () => {
     const { onSave, selects } = await render({});
-    expect(selects.map((select) => select.props.value)).toEqual(["bing", "legacy"]);
-    await act(() => selects[0]!.props.onChange({ target: { value: "deepseek" } }));
-    expect(onSave).toHaveBeenLastCalledWith({ webSearchEngine: "deepseek" });
-    await act(() => selects[1]!.props.onChange({ target: { value: "http" } }));
+    expect(selects.map((select) => select.props.value)).toEqual(["legacy"]);
+    await act(() => selects[0]!.props.onChange({ target: { value: "http" } }));
     expect(onSave).toHaveBeenLastCalledWith({ webFetchEngine: "http" });
   });
 
-  it("keeps direct search and HTTP Fetch selected after refresh", async () => {
+  it.each(["ready_reusing_main_key", "unsupported_endpoint", "unavailable", "last_request_failed"])(
+    "never asks for a Web Tools key in state %s",
+    async (state) => {
+      await render({
+        webSearchEngine: "deepseek-native",
+        webSearchApiKeys: { deepseekNative: "legacy-prefix" },
+        deepseekNativeCredentialStatus: { state, message: "error" },
+      });
+      expect(root!.root.findAllByType("input")).toHaveLength(0);
+      expect(root!.root.findAllByType("a")).toHaveLength(0);
+      expect(JSON.stringify(root!.toJSON())).not.toContain("legacy-prefix");
+    },
+  );
+
+  it("hides stale search controls while preserving HTTP Fetch", async () => {
     const { selects } = await render({ webSearchEngine: "deepseek", webFetchEngine: "http" });
-    expect(selects.map((select) => select.props.value)).toEqual(["deepseek", "http"]);
-    expect(root!.root.findAllByType("input")).toHaveLength(1);
+    expect(selects.map((select) => select.props.value)).toEqual(["http"]);
+    expect(root!.root.findAllByType("input")).toHaveLength(0);
   });
 
   it("shows a dedicated DeepSeek key control for Fetch even when search uses Bing", async () => {
@@ -103,7 +115,7 @@ describe("independent web engine settings controls", () => {
     async (language) => {
       setLang(language);
       const { selects } = await render({});
-      const options = selects[1]!.findAllByType("option");
+      const options = selects[0]!.findAllByType("option");
       expect(options.map((option) => option.props.value)).toEqual([
         "legacy",
         "http",

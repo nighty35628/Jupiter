@@ -2225,8 +2225,19 @@ function applyIncomingRaw(state: State, ev: IncomingEvent): State {
       }
       return { ...state, usage: next };
     }
-    case "$usage_history":
-      return { ...state, usageHistory: ev };
+    case "$usage_history": {
+      const totals = ev.sessionUsage;
+      if (!totals) return { ...state, usageHistory: ev };
+      return {
+        ...state,
+        usageHistory: ev,
+        usage: {
+          ...state.usage,
+          ...totals,
+          totalPromptTokens: totals.cacheHitTokens + totals.cacheMissTokens,
+        },
+      };
+    }
     case "$optional_components":
       return state.settings
         ? {

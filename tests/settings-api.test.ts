@@ -143,7 +143,7 @@ describe("settings API — combined POST persistence (#274)", () => {
     );
     expect(res.status).toBe(200);
     const cfg = readCfg(configPath);
-    expect(cfg.webSearchEngine).toBe("baidu");
+    expect(cfg.webSearchEngine).toBeUndefined();
     expect(cfg.baiduApiKey).toBe("baidu-test-key");
   });
 

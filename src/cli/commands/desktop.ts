@@ -45,7 +45,6 @@ import {
   inspectEndpointSources,
   isPlausibleKey,
   isReasoningEffort,
-  isWebSearchEngine,
   loadApiKey,
   loadBaiduApiKey,
   loadBraveApiKey,
@@ -58,6 +57,7 @@ import {
   loadDingTalkConfig,
   loadEditMode,
   loadEditor,
+  loadEndpoint,
   loadEngineeringLifecycleMode,
   loadExaApiKey,
   loadFeishuConfig,
@@ -86,7 +86,6 @@ import {
   normalizeMcpConfig,
   pushRecentWorkspace,
   readConfig,
-  webSearchEndpoint as readWebSearchEndpoint,
   webSearchEngine as readWebSearchEngine,
   redactSemanticEmbeddingConfig,
   saveApiKey,
@@ -330,6 +329,7 @@ import { appendUsage } from "../../telemetry/usage.js";
 import { countTokensBounded } from "../../tokenizer.js";
 import { isReadOnlyCall } from "../../tools.js";
 import type { ChoiceOption } from "../../tools/choice.js";
+import { nativeSearchEndpoint } from "../../tools/native-search-context.js";
 import type { SubagentEvent, SubagentSink } from "../../tools/subagent.js";
 import {
   type WebFetchEngine,
@@ -1207,6 +1207,7 @@ interface CtxBreakdownEvent extends Partial<ContextDiagnostics> {
 
 interface UsageHistoryEvent {
   type: "$usage_history";
+  sessionUsage?: SessionLoadedEvent["carryover"];
   generatedAt: number;
   recordCount: number;
   months: UsageHistoryMonth[];
@@ -1858,7 +1859,7 @@ function emitSettings(tab: Tab, requestId?: string): void {
       model: provider.model,
       editor: loadEditor(),
       desktopCloseBehavior: loadDesktopCloseBehavior(),
-      webSearchEngine: readWebSearchEngine(),
+      webSearchEngine: readWebSearchEngine(undefined, tab.runtime?.loop.client),
       webFetchEngine: readConfig().webFetchEngine ?? "legacy",
       webSearchEndpoint: readConfig().webSearchEndpoint,
       ...(getAndroidRuntimeContext()
@@ -1879,7 +1880,10 @@ function emitSettings(tab: Tab, requestId?: string): void {
       computerUseStatus: tab.computerUse?.status(),
       skillPackSources: loadSkillPackSources(),
       webSearchApiKeys: collectWebSearchApiKeyPrefixes(),
-      deepseekNativeCredentialStatus: deepSeekNativeCredentialStatus(),
+      deepseekNativeCredentialStatus: deepSeekNativeCredentialStatus(
+        undefined,
+        tab.runtime?.loop.client,
+      ),
       subagentModels: loadSubagentModels(),
       contextTokens: readConfig().contextTokens,
       earlyCompactionTokens: readConfig().earlyCompactionTokens,
@@ -2425,9 +2429,9 @@ function emitCtxBreakdown(tab: Tab): void {
   emit({ type: "$ctx_breakdown", reservedTokens: sys + tools, logTokens }, tab.id);
 }
 
-function emitUsageHistory(tab: Tab): void {
+function emitUsageHistory(tab: Tab, sessionUsage?: SessionLoadedEvent["carryover"]): void {
   const history = aggregateUsageHistory(readUsageLog(), { monthCount: 13 });
-  emit({ type: "$usage_history", ...history }, tab.id);
+  emit({ type: "$usage_history", ...history, sessionUsage }, tab.id);
 }
 
 function emitOptionalComponents(tab: Tab): void {
@@ -6231,6 +6235,14 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
             if (ev.role === "assistant_final" || ev.role === "tool") {
               emitCtxBreakdown(tab);
             }
+            // Native search runs between model.final events. Replace the live totals
+            // with a snapshot so repeated notifications cannot double-count usage.
+            if (
+              ev.role === "tool" &&
+              (ev.toolName === "web_search" || ev.toolName === "web_research")
+            ) {
+              emitUsageHistory(tab, rt.loop.stats.sessionUsage());
+            }
             // Memory tools mutate disk state behind the loop's back — the UI
             // panel won't know until we re-emit. Without this the right-hand
             // panel only updates on tab reopen.
@@ -6392,6 +6404,7 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
           text: predictionText,
         });
         if (shouldEmitCompletion && lastLoopTurn !== undefined) {
+          if (aborter.signal.aborted) emitUsageHistory(tab, rt.loop.stats.sessionUsage());
           for (const event of rt.eventizer.finishTurn(lastLoopTurn)) emit(event, tab.id);
         }
         if (opts.planOneShot) restoreOneShotPlanGuard(tab);
@@ -8373,13 +8386,14 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
         return;
       }
       try {
-        const engine = readWebSearchEngine();
-        const endpoint = readWebSearchEndpoint();
-        const results = await webSearch(query, {
-          topK: Math.max(1, Math.min(30, msg.topK ?? 6)),
-          engine,
-          endpoint,
-        });
+        const { baseUrl, apiKey } = tab.runtime?.loop.client ?? loadEndpoint();
+        const model = { baseUrl, apiKey };
+        const results = await nativeSearchEndpoint.run(model, () =>
+          webSearch(query, {
+            topK: Math.max(1, Math.min(30, msg.topK ?? 6)),
+            engine: readWebSearchEngine(undefined, model),
+          }),
+        );
         emit(
           {
             type: "$source_search_results",
@@ -8833,7 +8847,6 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
           }
         }
         if (
-          msg.webSearchEngine !== undefined ||
           msg.webFetchEngine !== undefined ||
           msg.webSearchEndpoint !== undefined ||
           msg.metasoApiKey !== undefined ||
@@ -8850,12 +8863,6 @@ export async function desktopCommand(opts: DesktopOptions): Promise<void> {
             if (!isWebFetchEngine(msg.webFetchEngine))
               throw new Error("unsupported web fetch engine");
             cfg.webFetchEngine = msg.webFetchEngine;
-          }
-          if (msg.webSearchEngine !== undefined) {
-            if (!isWebSearchEngine(msg.webSearchEngine)) {
-              throw new Error(`unsupported web search engine: ${String(msg.webSearchEngine)}`);
-            }
-            cfg.webSearchEngine = msg.webSearchEngine;
           }
           if (msg.webSearchEndpoint !== undefined) {
             cfg.webSearchEndpoint = msg.webSearchEndpoint?.trim() || undefined;

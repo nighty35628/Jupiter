@@ -1,15 +1,18 @@
-/** web_search uses Bing (cn.bing.com — works from CN without proxy); web_fetch sniffs HTML to text. */
+/** web_search uses the configured backend; web_fetch sniffs HTML to text. */
 
 import { createHash, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { parse as parseHtml } from "node-html-parser";
 import {
+  type DeepSeekNativeCredential,
   type ResolvedDeepSeekSearchCredential,
+  type ResolvedEndpoint,
   type WebFetchEngine,
   type WebSearchEngine,
   loadBaiduApiKey,
   loadBraveApiKey,
+  loadEndpoint,
   loadExaApiKey,
   loadMetasoApiKey,
   loadOllamaApiKey,
@@ -18,11 +21,14 @@ import {
   webFetchEngine as loadWebFetchEngine,
   webSearchEndpoint as loadWebSearchEndpoint,
   webSearchEngine as loadWebSearchEngine,
+  readConfig,
+  resolveDeepSeekNativeCredential,
   resolveDeepSeekSearchCredential,
 } from "../config.js";
 import { t } from "../i18n/index.js";
 import type { AuxiliaryUsageReport, ServiceCallReport, ToolRegistry } from "../tools.js";
 import { fetchDeepSeek, searchDeepSeek } from "./deepseek-service.js";
+import { nativeSearchEndpoint } from "./native-search-context.js";
 import { abortable, discardWebBody, readWebBody, withWebDeadline } from "./web-response.js";
 
 /** Captured synchronously before any network await; never stored in logs or results. */
@@ -30,16 +36,28 @@ interface WebCallSnapshot {
   readonly engine: WebSearchEngine;
   readonly fetchEngine: WebFetchEngine;
   readonly endpoint: string;
+  readonly nativeCredential?: DeepSeekNativeCredential;
   readonly credential: Readonly<ResolvedDeepSeekSearchCredential>;
   readonly ollamaApiKey?: string;
 }
 
-function snapshotWebCall(configPath?: string): WebCallSnapshot {
+function snapshotWebCall(configPath?: string, fetchOverride?: WebFetchEngine): WebCallSnapshot {
+  const model = nativeSearchEndpoint.getStore() ?? loadEndpoint(configPath);
+  const engine = loadWebSearchEngine(configPath, model);
+  const mode = fetchOverride ?? loadWebFetchEngine(configPath);
+  // Only legacy Fetch follows an old Ollama preference. Search always uses the model endpoint.
+  const fetchEngine =
+    mode === "legacy" && readConfig(configPath).webSearchEngine === "ollama" ? "ollama" : mode;
   return Object.freeze({
-    engine: loadWebSearchEngine(configPath),
-    fetchEngine: loadWebFetchEngine(configPath),
+    engine,
+    fetchEngine,
     endpoint: loadWebSearchEndpoint(configPath),
-    credential: Object.freeze(resolveDeepSeekSearchCredential(configPath)),
+    nativeCredential:
+      engine === "deepseek-native" ? resolveDeepSeekNativeCredential(configPath, model) : undefined,
+    credential:
+      engine === "deepseek" || fetchEngine === "deepseek"
+        ? Object.freeze(resolveDeepSeekSearchCredential(configPath))
+        : { state: "unavailable" as const },
     ollamaApiKey: loadOllamaApiKey(configPath),
   });
 }
@@ -81,7 +99,7 @@ export interface WebSearchOptions {
   signal?: AbortSignal;
   /** Config path for provider-specific keys. Defaults to ~/.jupiter/config.json. */
   configPath?: string;
-  /** Backend engine: "bing" (scrapes cn.bing.com HTML — default, works from CN without proxy), "bing-intl" (www.bing.com, indexes international sites), "searxng" (self-hosted SearXNG), "metaso" (Metaso API), "baidu" (Baidu AI Search API), "tavily" (LLM-friendly JSON API), "perplexity" (Perplexity AI), "exa" (Exa API), "brave" (Brave Search API), or "ollama" (Ollama cloud web search). */
+  /** Backend engine. DeepSeek Web Tools are used when the setting is unset. */
   engine?: WebSearchEngine;
   /** Base URL for SearXNG. Default http://localhost:8080. */
   endpoint?: string;
@@ -114,7 +132,6 @@ const OLLAMA_WEB_FETCH_ENDPOINT = "https://ollama.com/api/web_fetch";
 export const DEEPSEEK_NATIVE_SEARCH_ENDPOINT = "https://api.deepseek.com/anthropic/v1/messages";
 export const DEEPSEEK_NATIVE_SEARCH_MODEL = "deepseek-flash";
 export const DEEPSEEK_NATIVE_SEARCH_MAX_TOKENS = 2048;
-export const DEEPSEEK_NATIVE_SEARCH_MAX_USES = 3;
 const DEEPSEEK_NATIVE_SEARCH_TIMEOUT_MS = 120_000;
 const FETCH_MAX_REDIRECTS = 5;
 
@@ -316,21 +333,17 @@ interface DeepSeekNativeResponse {
 
 export type DeepSeekNativeRuntimeCredentialStatus =
   | {
-      state:
-        | "ready_reusing_main_key"
-        | "needs_dedicated_key"
-        | "ready_with_dedicated_key"
-        | "unavailable";
-      keySource?: "dedicated" | "main";
+      state: DeepSeekNativeCredential["state"];
+      keySource?: "main";
     }
   | {
       state: "last_request_failed";
-      keySource: "dedicated" | "main";
+      keySource: "main";
       message: string;
     };
 
 interface DeepSeekNativeFailure {
-  keySource: "dedicated" | "main";
+  keySource: "main";
   keyFingerprint: string;
   message: string;
 }
@@ -347,7 +360,7 @@ function keyFingerprint(apiKey: string): string {
 
 function recordDeepSeekNativeFailure(
   configPath: string | undefined,
-  keySource: "dedicated" | "main",
+  keySource: "main",
   apiKey: string,
   message: string,
 ): void {
@@ -360,8 +373,9 @@ function recordDeepSeekNativeFailure(
 
 export function deepSeekNativeCredentialStatus(
   configPath?: string,
+  model?: ResolvedEndpoint,
 ): DeepSeekNativeRuntimeCredentialStatus {
-  const credential = resolveDeepSeekSearchCredential(configPath);
+  const credential = resolveDeepSeekNativeCredential(configPath, model);
   const failure = deepSeekNativeFailures.get(deepSeekNativeScope(configPath));
   if (
     failure &&
@@ -448,16 +462,14 @@ async function searchDeepSeekNative(
   opts: WebSearchOptions = {},
 ): Promise<SearchResult[]> {
   const topK = Math.max(1, Math.min(10, opts.topK ?? DEFAULT_TOPK));
-  const credential = opts.snapshot?.credential ?? resolveDeepSeekSearchCredential(opts.configPath);
-  if (!credential.apiKey || !credential.source) {
-    if (credential.state === "needs_dedicated_key") {
-      throw new Error(
-        "DeepSeek native search needs a dedicated DEEPSEEK_SEARCH_API_KEY because the main model endpoint is not the strict official DeepSeek endpoint",
-      );
-    }
-    throw new Error(
-      "DeepSeek native search needs DEEPSEEK_SEARCH_API_KEY or an official DeepSeek main API key",
-    );
+  const credential =
+    opts.snapshot?.nativeCredential ??
+    resolveDeepSeekNativeCredential(opts.configPath, nativeSearchEndpoint.getStore());
+  if (credential.state === "unsupported_endpoint") {
+    throw new Error("DeepSeek Web Tools requires the official DeepSeek model endpoint.");
+  }
+  if (!credential.apiKey) {
+    throw new Error("Connect the main DeepSeek model in model settings to use Web Tools.");
   }
   if (opts.signal?.aborted) {
     recordDeepSeekNativeFailure(
@@ -481,9 +493,8 @@ async function searchDeepSeekNative(
     ],
     tools: [
       {
-        type: "web_search_20250305",
-        name: "web_search",
-        max_uses: DEEPSEEK_NATIVE_SEARCH_MAX_USES,
+        type: "deepseek_web_search",
+        name: "deepseek_web_search",
       },
     ],
   } as const;
@@ -504,8 +515,18 @@ async function searchDeepSeekNative(
       signal,
     });
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        throw new Error("DeepSeek native search rejected the API key");
+      if (response.status === 401) {
+        throw new Error(
+          "DeepSeek Web Tools (401) rejected the main model API key. Check model settings and any DEEPSEEK_API_KEY override. No separate search key is required.",
+        );
+      }
+      if (response.status === 403) {
+        throw new Error(
+          "DeepSeek Web Tools (403) denied access. Check the main model account permissions.",
+        );
+      }
+      if (response.status === 402) {
+        throw new Error("DeepSeek Web Tools failed (402). Check the main model account balance.");
       }
       if (response.status === 429) {
         throw new Error("DeepSeek native search rate limit exceeded");
@@ -1302,10 +1323,9 @@ export function parseBingResults(html: string): SearchResult[] {
 }
 
 export async function webFetch(url: string, opts: WebFetchOptions = {}): Promise<PageContent> {
-  const snapshot = opts.snapshot ?? snapshotWebCall(opts.configPath);
-  const selected = opts.engine ?? snapshot.fetchEngine;
-  const engine =
-    selected === "legacy" ? (snapshot.engine === "ollama" ? "ollama" : "http") : selected;
+  const snapshot = opts.snapshot ?? snapshotWebCall(opts.configPath, opts.engine);
+  const selected = opts.engine && opts.engine !== "legacy" ? opts.engine : snapshot.fetchEngine;
+  const engine = selected === "legacy" ? "http" : selected;
   if (engine === "ollama") return webFetchOllama(url, { ...opts, snapshot });
   if (engine === "deepseek") {
     return withWebDeadline(
@@ -1508,7 +1528,7 @@ export function registerWebTools(registry: ToolRegistry, opts: WebToolsOptions =
       required: ["query"],
     },
     fn: async (args: { query: string; topK?: number }, ctx) => {
-      // Read at call time, not registration time — `/search-engine` mutates config mid-session (#1309).
+      // Bind the route and credentials to this dispatch in case the active model changes.
       const snapshot = snapshotWebCall(opts.configPath);
       const results = await webSearch(args.query, {
         topK: args.topK ?? defaultTopK,

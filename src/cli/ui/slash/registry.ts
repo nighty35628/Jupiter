@@ -388,21 +388,9 @@ export const SLASH_COMMANDS: readonly SlashCommandSpec[] = [
   {
     cmd: "search-engine",
     group: "advanced",
-    argsHint: "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama> [<key>]",
-    summary:
-      "switch web search backend — bing (default, works from CN without proxy), bing-intl (international index via www.bing.com), searxng (self-hosted), metaso (free 100/d), baidu (Baidu AI Search, free 1500/mo per Baidu docs), tavily (free 1000/mo), perplexity (AI-native), exa (AI-native), brave (independent index, free 2000/mo), or ollama (Ollama cloud web search). Provider with no key prompts inline config.",
-    argCompleter: [
-      "bing",
-      "bing-intl",
-      "searxng",
-      "metaso",
-      "baidu",
-      "tavily",
-      "perplexity",
-      "exa",
-      "brave",
-      "ollama",
-    ],
+    argsHint: "[fetch legacy|http|ollama|deepseek]",
+    summary: "show automatic search routing or configure web fetch",
+    argCompleter: ["fetch"],
     aliases: ["se"],
   },
   {

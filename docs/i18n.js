@@ -138,7 +138,7 @@
         "Per-workspace shell allowlist. Exact-prefix match. Interactive \"always allow\" persists.",
       "conf.ws.title": "Web search",
       "conf.ws.body":
-        "Bing by default. Switch to Baidu AI Search, self-hosted SearXNG, Metaso, or other API engines with <code>/search-engine</code>.",
+        "Official DeepSeek connections use DeepSeek Web Tools with the active model key. Search tokens count toward session usage. Third-party connections use Bing. Saved search engine preferences are ignored. Run <code>/search-engine</code> to see the active engine.",
       "conf.cta": "Open the configuration guide →",
 
       "cli.title": "CLI at a glance",
@@ -319,7 +319,7 @@
         "按工作区的 shell 白名单。精确前缀匹配。交互式“永久允许”会持久化。",
       "conf.ws.title": "Web 搜索",
       "conf.ws.body":
-        "默认 Bing。用 <code>/search-engine</code> 切百度 AI Search、自托管 SearXNG、Metaso 或其他 API 引擎。",
+        "官方 DeepSeek 接口使用当前模型密钥调用内置搜索，搜索 Token 计入会话用量。第三方接口自动使用 Bing。旧的搜索引擎设置不再生效。运行 <code>/search-engine</code> 可查看当前引擎。",
       "conf.cta": "打开配置指南 →",
 
       "cli.title": "CLI 速览",

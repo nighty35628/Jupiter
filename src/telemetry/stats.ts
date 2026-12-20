@@ -200,6 +200,8 @@ export class SessionStats {
   readonly turns: TurnStats[] = [];
   /** Cost from prior runs of a resumed session, restored from session meta. */
   private _carryoverCost = 0;
+  private externalInputCost = 0;
+  private externalOutputCost = 0;
   /** Turn count from prior runs of a resumed session. */
   private _carryoverTurns = 0;
   private _carryoverCacheHit = 0;
@@ -260,8 +262,20 @@ export class SessionStats {
     return comp;
   }
 
+  /** Authoritative session totals, including model calls inside tools. */
+  sessionUsage() {
+    return {
+      totalCostUsd: this.totalCost,
+      cacheHitTokens: this.cumulativeCacheHitTokens,
+      cacheMissTokens: this.cumulativeCacheMissTokens,
+      totalCompletionTokens: this.cumulativeCompletionTokens,
+    };
+  }
+
   reset(): void {
     this.turns.length = 0;
+    this.externalInputCost = 0;
+    this.externalOutputCost = 0;
     this._carryoverCost = 0;
     this._carryoverTurns = 0;
     this._carryoverCacheHit = 0;
@@ -298,12 +312,16 @@ export class SessionStats {
 
   /** Fold external usage (e.g. subagent child-loop) into session totals without creating a turn entry. (#2008) */
   recordExternal(model: string, usage: Usage, providerId?: string, costOverride?: number): void {
-    this._carryoverCost +=
-      costOverride ??
-      costUsd(model, usage, undefined, {
-        ...this.pricingContext,
-        ...(providerId ? { providerId } : {}),
-      });
+    const context = {
+      ...this.pricingContext,
+      ...(providerId ? { providerId } : {}),
+      now: Date.now(),
+    };
+    if (costOverride === undefined) {
+      this.externalInputCost += inputCostUsd(model, usage, undefined, context);
+      this.externalOutputCost += outputCostUsd(model, usage, undefined, context);
+    }
+    this._carryoverCost += costOverride ?? costUsd(model, usage, undefined, context);
     this._carryoverCacheHit += usage.promptCacheHitTokens;
     this._carryoverCacheMiss += usage.promptCacheMissTokens;
     this._carryoverCompletion += usage.completionTokens;
@@ -345,7 +363,7 @@ export class SessionStats {
           providerId: t.providerId,
           now: t.recordedAt,
         }),
-      0,
+      this.externalInputCost,
     );
   }
 
@@ -357,7 +375,7 @@ export class SessionStats {
           providerId: t.providerId,
           now: t.recordedAt,
         }),
-      0,
+      this.externalOutputCost,
     );
   }
 

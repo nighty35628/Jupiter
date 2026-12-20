@@ -439,9 +439,8 @@ export const zhCN: TranslationSchema = {
       argsHint: "<question>",
     },
     "search-engine": {
-      description:
-        "切换网络搜索后端 — bing（默认，国内裸 IP 直连）、bing-intl（国际版索引）、searxng（自托管）、metaso（每日 100 次）、baidu（百度 AI Search，官方文档写有每月 1500 次免费额度）、tavily（每月 1000 次免费）、perplexity（AI 直接回答）、exa（AI 直接回答）、brave（独立索引）或 ollama（Ollama 云端搜索）",
-      argsHint: "<bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama> [<key>]",
+      description: "官方 DeepSeek 接口自动使用内置搜索，第三方接口自动使用 Bing。",
+      argsHint: "[fetch legacy|http|ollama|deepseek]",
     },
   },
   wizard: {
@@ -1269,58 +1268,10 @@ export const zhCN: TranslationSchema = {
     },
     webSearchEngine: {
       currentEngine: "当前网页搜索引擎：{engine}",
-      endpoint: "SearXNG 端点：{url}",
-      usageHeader: "用法：",
-      usageBing: "  /search-engine bing              使用 Bing（默认，国内裸 IP 直连，无需代理）",
-      usageBingIntl:
-        "  /search-engine bing-intl          使用 Bing 国际版（www.bing.com，可搜 GitHub/Wikipedia/Stack Overflow）",
-      usageSearxng: "  /search-engine searxng            使用 SearXNG 默认端点",
-      usageSearxngUrl: "  /search-engine searxng <url>      使用 SearXNG 自定义端点",
-      usageMetaso:
-        "  /search-engine metaso              使用 Metaso API（每天 100 次免费，配置你自己的 API 密钥可提升限额）",
-      usageBaidu:
-        "  /search-engine baidu               使用百度 AI Search API（官方文档写有每月 1500 次免费额度 — 设置 BAIDU_API_KEY 或 QIANFAN_API_KEY）",
-      usageTavily:
-        "  /search-engine tavily              使用 Tavily API（LLM 友好，每月 1000 次免费 — 设置 TAVILY_API_KEY 或 config 的 tavilyApiKey；注册 https://tavily.com）",
-      usagePerplexity:
-        "  /search-engine perplexity          使用 Perplexity AI（AI 直接回答 + 引用 — 设置 PERPLEXITY_API_KEY 或 config 的 perplexityApiKey；在 https://perplexity.ai/settings/api 获取密钥）",
-      usageExa:
-        "  /search-engine exa                 使用 Exa API（AI 直接回答 + 引用，每月 1000 次免费 — 设置 EXA_API_KEY 或 config 的 exaApiKey；注册 https://exa.ai）",
-      usageOllama:
-        "  /search-engine ollama              使用 Ollama 云端网页搜索 — 设置 OLLAMA_API_KEY 或 config 的 ollamaApiKey；在 https://ollama.com/settings/keys 获取密钥",
-      usageBrave:
-        "  /search-engine brave               使用 Brave Search API（独立索引，每月 2000 次免费 — 设置 BRAVE_SEARCH_API_KEY 或 config 的 braveApiKey；在 https://brave.com/search/api/ 获取密钥）",
-      usageDeepSeek: "  /search-engine deepseek            DeepSeek 直连搜索（按请求计费）",
       fetchUsage:
         "抓取：{engine}。/search-engine fetch legacy|http|ollama|deepseek（远程抓取会将 URL 发送给该服务）",
       fetchConfirmed: "抓取引擎：{engine}",
-      usageDeepSeekNative:
-        "  /search-engine deepseek-native     使用 DeepSeek 原生搜索（实验；按完整模型调用计费）",
-      alias: "别名：/se",
-      searxngInfo: "SearXNG 是一个自托管的元搜索引擎（https://github.com/searxng/searxng）。",
-      searxngInstall: "安装命令：  docker run -d -p 8080:8080 searxng/searxng",
-      switched: '已切换网页搜索引擎为 "{engine}"。{note}',
-      switchedSearxngNote: " 请确保 SearXNG 在 {endpoint} 运行。",
-      switchedMetasoNote: " 每日限额 100 次（配置你自己的 API 密钥可提升限额）。",
-      switchedBaiduNote:
-        " 请设置 BAIDU_API_KEY、QIANFAN_API_KEY 或 config 中的 `baiduApiKey`；百度官方文档写有每月 1500 次免费额度。",
-      switchedTavilyNote:
-        " 请设置环境变量 TAVILY_API_KEY 或 config 中的 `tavilyApiKey`；https://tavily.com 每月 1000 次免费。",
-      switchedPerplexityNote:
-        " 请设置环境变量 PERPLEXITY_API_KEY 或 config 中的 `perplexityApiKey`；在 https://perplexity.ai/settings/api 获取密钥。",
-      switchedExaNote:
-        " 请设置环境变量 EXA_API_KEY 或 config 中的 `exaApiKey`；注册 https://exa.ai。",
-      switchedOllamaNote:
-        " 请设置环境变量 OLLAMA_API_KEY 或 config 中的 `ollamaApiKey`；在 https://ollama.com/settings/keys 获取密钥。",
-      switchedBraveNote:
-        " 请设置环境变量 BRAVE_SEARCH_API_KEY 或 config 中的 `braveApiKey`；https://brave.com/search/api/ 每月 2000 次免费。",
-      keyNeeded:
-        '未配置 "{engine}" 的 API 密钥。\n\n  1. 设置环境变量 {envVar}\n  2. 或在 ~/.jupiter/config.json 中添加 "{configKey}"\n\n完成后重新执行 /search-engine {engine}。',
-      keyInlineRejected:
-        "斜杠命令会进入历史记录，因此不再接受内联 API 密钥。请配置 {envVar}，或在设置页中填写。",
-      keySaved: " API 密钥已保存到配置。",
-      confirmed: '网页搜索引擎已设为 "{engine}"{detail}。下一轮模型调用将生效。',
-      confirmedDetail: "（{endpoint}）",
+      automatic: "官方 DeepSeek 接口自动使用内置搜索，第三方接口自动使用 Bing。",
     },
     skill: {
       listEmpty: "未找到技能。Jupiter 从以下位置读取技能：",
@@ -1615,64 +1566,54 @@ export const zhCN: TranslationSchema = {
     probeFailed: "探测失败 — {message}",
   },
   webErrors: {
-    status:
-      "web_search {status} — try: 搜索后端返回错误；请改写查询，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    status: "web_search {status} — try: 搜索后端返回错误；请改写查询",
     rateLimit429:
       "web_search 429 — try: 等待 10 秒后重试，或改写查询；搜索后端正在对该客户端进行限流",
-    forbidden403:
-      "web_search 403 — try: 搜索后端拒绝该客户端访问；使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎，或稍后重试",
+    forbidden403: "web_search 403 — try: 搜索后端拒绝该客户端访问；稍后重试",
     serverError5xx:
       "web_search {status} — try: 在浏览器中打开搜索 URL；若能加载则属临时故障，等 30 秒重试即可",
-    bingBlocked:
-      "web_search: Bing 反爬页面 — 频率限制或被屏蔽 — try: 等待 30 秒后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    bingBlocked: "web_search: Bing 反爬页面 — 频率限制或被屏蔽 — try: 等待 30 秒后重试",
     bingNoResults:
-      "web_search: 返回 0 条结果但响应看起来不是正常空结果页（{chars} 字符，前 120 字符：{preview}）— try: 使用更简单的关键词改写查询，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+      "web_search: 返回 0 条结果但响应看起来不是正常空结果页（{chars} 字符，前 120 字符：{preview}）— try: 使用更简单的关键词改写查询",
     invalidEndpoint:
       'web_search: 无效的 SearXNG 端点 "{endpoint}" — try: 使用 /search-endpoint http://host:port 设置有效的 URL',
     endpointMustBeHttp:
       "web_search: SearXNG 端点必须是 http(s) 协议，当前为 {protocol} — try: 使用 /search-endpoint http://host:port 设置有效的 URL",
     cannotReach:
-      "web_search: 无法访问 SearXNG 服务器 {endpoint} — try: 安装并启动 SearXNG（https://github.com/searxng/searxng，例如 `docker run -d -p 8080:8080 searxng/searxng`），或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+      "web_search: 无法访问 SearXNG 服务器 {endpoint} — try: 安装并启动 SearXNG（https://github.com/searxng/searxng，例如 `docker run -d -p 8080:8080 searxng/searxng`）",
     searxngNoResults:
-      "web_search: 返回 0 条结果但 SearXNG 响应看起来不是正常空结果页（{chars} 字符）— try: 使用更简单的关键词改写查询，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+      "web_search: 返回 0 条结果但 SearXNG 响应看起来不是正常空结果页（{chars} 字符）— try: 使用更简单的关键词改写查询",
     metasoMissingKey:
-      "web_search: Metaso 需要 API 密钥 — 设置 METASO_API_KEY，或使用 /search-engine metaso <key> 配置；可在 https://metaso.cn/search-api/playground 获取密钥",
+      "web_search: Metaso 需要 API 密钥 — 设置 METASO_API_KEY；可在 https://metaso.cn/search-api/playground 获取密钥",
     metasoDailyLimit:
       "web_search: Metaso 每日搜索次数已达上限 — 设置 METASO_API_KEY，或在 https://metaso.cn/search-api/playground 获取密钥",
     metasoUnauthorized:
       "web_search: Metaso API 密钥被拒绝 — 检查 METASO_API_KEY，或在 https://metaso.cn/search-api/playground 获取密钥",
     metasoRateLimit:
       "web_search: Metaso 请求频率限制 — 等待后重试，或在 https://metaso.cn/search-api/playground 获取自己的密钥",
-    metasoServerError:
-      "web_search: Metaso 服务器错误（{status}）— 稍后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    metasoServerError: "web_search: Metaso 服务器错误（{status}）— 稍后重试",
     metasoParseError: "web_search: Metaso 返回无法解析的响应（HTTP {status}）— 稍后重试",
     metasoApiError: "web_search: Metaso API 错误（code {code}: {message}）— 稍后重试",
     baiduMissingKey:
-      "web_search: 百度 AI Search 需要 API 密钥 — 设置 BAIDU_API_KEY 或 QIANFAN_API_KEY 环境变量，在 ~/.jupiter/config.json 配置 `baiduApiKey`，或运行 /search-engine baidu <key>；可在百度智能云千帆获取密钥",
+      "web_search: 百度 AI Search 需要 API 密钥 — 设置 BAIDU_API_KEY 或 QIANFAN_API_KEY 环境变量，在 ~/.jupiter/config.json 配置 `baiduApiKey`；可在百度智能云千帆获取密钥",
     baiduUnauthorized:
       "web_search: 百度 AI Search API 密钥被拒绝 — 检查 BAIDU_API_KEY、QIANFAN_API_KEY 或 `baiduApiKey`",
-    baiduRateLimit:
-      "web_search: 百度 AI Search 请求频率限制或配额用尽 — 等待后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
-    baiduServerError:
-      "web_search: 百度 AI Search 服务器错误（{status}）— 稍后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    baiduRateLimit: "web_search: 百度 AI Search 请求频率限制或配额用尽 — 等待后重试",
+    baiduServerError: "web_search: 百度 AI Search 服务器错误（{status}）— 稍后重试",
     baiduParseError: "web_search: 百度 AI Search 返回无法解析的响应（HTTP {status}）— 稍后重试",
     tavilyMissingKey:
       "web_search: Tavily 后端需要 API 密钥 — 设置 TAVILY_API_KEY 环境变量，或在 ~/.jupiter/config.json 中配置 `tavilyApiKey`；https://tavily.com 每月 1000 次免费",
     tavilyUnauthorized:
       "web_search: Tavily API 密钥被拒绝 — 检查 TAVILY_API_KEY，或在 https://tavily.com 获取密钥",
-    tavilyRateLimit:
-      "web_search: Tavily 请求频率限制或月度配额用尽 — 等待、用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎，或升级 Tavily 计划",
-    tavilyServerError:
-      "web_search: Tavily 服务器错误（{status}）— 稍后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    tavilyRateLimit: "web_search: Tavily 请求频率限制或月度配额用尽 — 等待，或升级 Tavily 计划",
+    tavilyServerError: "web_search: Tavily 服务器错误（{status}）— 稍后重试",
     tavilyParseError: "web_search: Tavily 返回无法解析的响应（HTTP {status}）— 稍后重试",
     perplexityMissingKey:
       "web_search: Perplexity 后端需要 API 密钥 — 设置 PERPLEXITY_API_KEY 环境变量，或在 ~/.jupiter/config.json 中配置 `perplexityApiKey`；在 https://perplexity.ai/settings/api 获取密钥",
     perplexityUnauthorized:
       "web_search: Perplexity API 密钥被拒绝 — 检查 PERPLEXITY_API_KEY，或在 https://perplexity.ai/settings/api 获取密钥",
-    perplexityRateLimit:
-      "web_search: Perplexity 请求频率限制 — 等待后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
-    perplexityServerError:
-      "web_search: Perplexity 服务器错误（{status}）— 稍后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    perplexityRateLimit: "web_search: Perplexity 请求频率限制 — 等待后重试",
+    perplexityServerError: "web_search: Perplexity 服务器错误（{status}）— 稍后重试",
     perplexityParseError: "web_search: Perplexity 返回无法解析的响应（HTTP {status}）— 稍后重试",
     exaMissingKey:
       "web_search: Exa 后端需要 API 密钥 — 设置 EXA_API_KEY 环境变量，或在 ~/.jupiter/config.json 中配置 `exaApiKey`；https://exa.ai 每月 1000 次免费",
@@ -1680,8 +1621,7 @@ export const zhCN: TranslationSchema = {
       "web_search: Exa API 密钥被拒绝 — 检查 EXA_API_KEY，或在 https://exa.ai 获取密钥",
     exaRateLimit:
       "web_search: Exa 请求频率限制或月度配额用尽 — 等待升级，或在 https://exa.ai/pricing 查看计划",
-    exaServerError:
-      "web_search: Exa 服务器错误（{status}）— 稍后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    exaServerError: "web_search: Exa 服务器错误（{status}）— 稍后重试",
     exaParseError: "web_search: Exa 返回无法解析的响应（HTTP {status}）— 稍后重试",
     braveMissingKey:
       "web_search: Brave Search 需要 API 密钥 — 设置环境变量 BRAVE_SEARCH_API_KEY（或 BRAVE_API_KEY）或 config 的 `braveApiKey`；https://brave.com/search/api/ 每月 2000 次免费",
@@ -1689,17 +1629,14 @@ export const zhCN: TranslationSchema = {
       "web_search: Brave Search API 密钥被拒绝 — 检查 BRAVE_SEARCH_API_KEY 或在 https://brave.com/search/api/ 获取密钥",
     braveRateLimit:
       "web_search: Brave Search API 达到速率限制或月度配额用尽 — 等待或升级 https://brave.com/search/api/",
-    braveServerError:
-      "web_search: Brave Search 服务器错误（{status}）— 稍后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    braveServerError: "web_search: Brave Search 服务器错误（{status}）— 稍后重试",
     braveParseError: "web_search: Brave Search 返回无法解析的响应（HTTP {status}）— 稍后重试",
     ollamaMissingKey:
       "Ollama 需要 API 密钥 — 设置 OLLAMA_API_KEY 环境变量，或在 ~/.jupiter/config.json 中配置 `ollamaApiKey`；在 https://ollama.com/settings/keys 获取密钥",
     ollamaUnauthorized:
       "Ollama API 密钥被拒绝 — 检查 OLLAMA_API_KEY 或在 https://ollama.com/settings/keys 获取密钥",
-    ollamaRateLimit:
-      "Ollama 请求频率限制或配额用尽 — 等待后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
-    ollamaServerError:
-      "Ollama 服务器错误（{status}）— {url} — 稍后重试，或使用 /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama 切换引擎",
+    ollamaRateLimit: "Ollama 请求频率限制或配额用尽 — 等待后重试",
+    ollamaServerError: "Ollama 服务器错误（{status}）— {url} — 稍后重试",
     ollamaParseError: "Ollama 返回无法解析的响应（HTTP {status}）— {url} — 稍后重试",
     fetchOllamaMissingKey:
       "web_fetch: Ollama 抓取需要 API 密钥 — 设置 OLLAMA_API_KEY 环境变量，或在 ~/.jupiter/config.json 中配置 `ollamaApiKey`；在 https://ollama.com/settings/keys 获取密钥",

@@ -95,6 +95,7 @@ import { type RepairReport, ToolCallRepair } from "./repair/index.js";
 import { SessionStats, type TurnStats, costUsd, pricingFor } from "./telemetry/stats.js";
 import { appendServiceCall, appendUsage } from "./telemetry/usage.js";
 import { type AuxiliaryUsageReport, type ToolDefinitionSnapshot, ToolRegistry } from "./tools.js";
+import { nativeSearchEndpoint } from "./tools/native-search-context.js";
 import { ReadTracker } from "./tools/read-tracker.js";
 import type { ChatMessage, ToolCall } from "./types.js";
 
@@ -521,12 +522,7 @@ export class CacheFirstLoop {
           this.sessionStorage.publishCompaction(signal);
       },
       onSummaryUsage: (model, usage, complete) => {
-        this.patchMeta({
-          totalCostUsd: this.stats.totalCost,
-          cacheHitTokens: this.stats.cumulativeCacheHitTokens,
-          cacheMissTokens: this.stats.cumulativeCacheMissTokens,
-          totalCompletionTokens: this.stats.cumulativeCompletionTokens,
-        });
+        this.patchMeta(this.stats.sessionUsage());
         appendUsage({
           session: this.sessionName,
           model,
@@ -748,10 +744,7 @@ export class CacheFirstLoop {
     if (this.sessionStorage || this.sessionName) {
       try {
         this.patchMeta({
-          totalCostUsd: this.stats.totalCost,
-          cacheHitTokens: this.stats.cumulativeCacheHitTokens,
-          cacheMissTokens: this.stats.cumulativeCacheMissTokens,
-          totalCompletionTokens: this.stats.cumulativeCompletionTokens,
+          ...this.stats.sessionUsage(),
           lastPromptTokens: args.usage.promptTokens,
         });
       } catch {
@@ -1022,38 +1015,46 @@ export class CacheFirstLoop {
 
       let executionStarted = false;
       const toolImages: NonNullable<ChatMessage["attachments"]> = [];
-      const result = await this.tools.dispatch(name, args, {
-        definition,
-        reportImage: this.client.supportsImages(this.model)
-          ? (image) => {
-              if (toolImages.length >= 12) throw new Error("Tool image limit exceeded");
-              toolImages.push(image);
-            }
-          : undefined,
-        allowedImageIds: new Set(
-          this.log
-            .toFullHistory()
-            .flatMap((message) => [
-              ...(message.attachments ?? []),
-              ...(message.sourceAttachments ?? []),
-            ])
-            .map((image) => image.id),
-        ),
-        signal,
-        maxResultTokens: DEFAULT_MAX_RESULT_TOKENS,
-        confirmationGate: this.confirmationGate,
-        readTracker: this.readTracker,
-        rootDir: this.hookCwd,
-        reportAuxiliaryUsage: (report) => this.recordAuxiliaryUsage(report),
-        reportServiceCall: (report) => appendServiceCall({ session: this.sessionName, report }),
-        onExecutionStarted:
-          journal && executionId
-            ? () => {
-                journal.recordExecutionStarted(executionId!);
-                executionStarted = true;
+      const dispatch = () =>
+        this.tools.dispatch(name, args, {
+          definition,
+          reportImage: this.client.supportsImages(this.model)
+            ? (image) => {
+                if (toolImages.length >= 12) throw new Error("Tool image limit exceeded");
+                toolImages.push(image);
               }
             : undefined,
-      });
+          allowedImageIds: new Set(
+            this.log
+              .toFullHistory()
+              .flatMap((message) => [
+                ...(message.attachments ?? []),
+                ...(message.sourceAttachments ?? []),
+              ])
+              .map((image) => image.id),
+          ),
+          signal,
+          maxResultTokens: DEFAULT_MAX_RESULT_TOKENS,
+          confirmationGate: this.confirmationGate,
+          readTracker: this.readTracker,
+          rootDir: this.hookCwd,
+          reportAuxiliaryUsage: (report) => this.recordAuxiliaryUsage(report),
+          reportServiceCall: (report) => appendServiceCall({ session: this.sessionName, report }),
+          onExecutionStarted:
+            journal && executionId
+              ? () => {
+                  journal.recordExecutionStarted(executionId!);
+                  executionStarted = true;
+                }
+              : undefined,
+        });
+      const result =
+        name === "web_search" || name === "web_research"
+          ? await nativeSearchEndpoint.run(
+              { baseUrl: this.client.baseUrl, apiKey: this.client.apiKey },
+              dispatch,
+            )
+          : await dispatch();
 
       if (journal && executionId) {
         try {
@@ -1104,8 +1105,17 @@ export class CacheFirstLoop {
       report.cacheHitTokens,
       report.cacheMissTokens,
     );
-    const providerId = `auxiliary:${report.provider}`;
+    // Keep the operation in auxiliary metadata but price Web Tools as an official model call.
+    const providerId =
+      report.provider === "deepseek-native" ? "deepseek-official" : `auxiliary:${report.provider}`;
     this.stats.recordExternal(report.model, usage, providerId);
+    // The user may stop before the next model turn. Save the billed usage now,
+    // leaving the conversation's context length and turn count unchanged.
+    try {
+      this.patchMeta(this.stats.sessionUsage());
+    } catch {
+      // Still write the usage log if the session store is unavailable.
+    }
     appendUsage({
       session: this.sessionName ?? null,
       model: report.model,
@@ -2044,10 +2054,7 @@ export class CacheFirstLoop {
           const last =
             this.stats.turns.length > 0 ? this.stats.turns[this.stats.turns.length - 1] : null;
           this.patchMeta({
-            totalCostUsd: this.stats.totalCost,
-            cacheHitTokens: this.stats.cumulativeCacheHitTokens,
-            cacheMissTokens: this.stats.cumulativeCacheMissTokens,
-            totalCompletionTokens: this.stats.cumulativeCompletionTokens,
+            ...this.stats.sessionUsage(),
             lastPromptTokens: contextUsage?.promptTokens ?? last?.usage.promptTokens,
           });
         } catch {

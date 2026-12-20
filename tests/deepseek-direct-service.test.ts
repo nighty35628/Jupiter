@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as config from "../src/config.js";
 import { readConfig, webFetchEngine, webSearchEngine, writeConfig } from "../src/config.js";
 import { handleSettings } from "../src/server/api/settings.js";
 import { ToolRegistry } from "../src/tools.js";
@@ -41,6 +42,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.clearAllMocks();
@@ -254,6 +256,8 @@ describe("direct DeepSeek Search/Fetch", () => {
       return new Response("local HTTP text", { headers: { "content-type": "text/plain" } });
     });
     vi.stubGlobal("fetch", fetch);
+    // Exercise the direct adapter independently of automatic endpoint selection.
+    vi.spyOn(config, "webSearchEngine").mockReturnValueOnce("deepseek");
     const registry = registerWebTools(new ToolRegistry(), { configPath });
     const report = vi.fn();
     const output = await registry.dispatch(
@@ -288,6 +292,8 @@ describe("direct DeepSeek Search/Fetch", () => {
       );
     });
     vi.stubGlobal("fetch", fetch);
+    // Exercise the direct adapter independently of automatic endpoint selection.
+    vi.spyOn(config, "webSearchEngine").mockReturnValueOnce("deepseek");
     const registry = registerWebTools(new ToolRegistry(), { configPath });
     const report = vi.fn();
     expect(
@@ -317,6 +323,8 @@ describe("direct DeepSeek Search/Fetch", () => {
         return new Response(new ReadableStream({ cancel }));
       }),
     );
+    // Exercise the direct adapter independently of automatic endpoint selection.
+    vi.spyOn(config, "webSearchEngine").mockReturnValueOnce("deepseek");
     const registry = registerWebTools(new ToolRegistry(), { configPath });
     const report = vi.fn();
     const output = await registry.dispatch(
@@ -414,6 +422,8 @@ describe("direct DeepSeek Search/Fetch", () => {
       return Response.json({ content: "pinned Ollama", title: "Page" });
     });
     vi.stubGlobal("fetch", fetch);
+    // Exercise the direct adapter independently of automatic endpoint selection.
+    vi.spyOn(config, "webSearchEngine").mockReturnValueOnce("deepseek");
     const registry = registerWebTools(new ToolRegistry(), { configPath });
     expect(await registry.dispatch("web_research", { query: "query" })).toContain("pinned Ollama");
   });
@@ -506,7 +516,7 @@ describe("direct DeepSeek Search/Fetch", () => {
 
   it("roundtrips independent modes through config and the settings API without changing defaults", async () => {
     writeConfig({}, configPath);
-    expect(webSearchEngine(configPath)).toBe("bing");
+    expect(webSearchEngine(configPath)).toBe("deepseek-native");
     expect(webFetchEngine(configPath)).toBe("legacy");
     const ctx = {
       configPath,
@@ -521,12 +531,12 @@ describe("direct DeepSeek Search/Fetch", () => {
         ctx,
       );
       expect(response.status).toBe(200);
+      expect(readConfig(configPath).webSearchEngine).toBeUndefined();
       expect(readConfig(configPath)).toMatchObject({
-        webSearchEngine: "deepseek",
         webFetchEngine: mode,
       });
       expect((await handleSettings("GET", [], "", ctx)).body).toMatchObject({
-        webSearchEngine: "deepseek",
+        webSearchEngine: "deepseek-native",
         webFetchEngine: mode,
       });
     }

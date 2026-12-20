@@ -389,9 +389,9 @@ export const ru: TranslationSchema = {
       description: "быстрый вопрос без инструментов с сохранением обмена в текущей сессии",
     },
     "search-engine": {
-      ...EN.slash["search-engine"],
       description:
-        "сменить поисковый движок — bing (по умолч., работает из РФ без прокси), searxng (самостоятельный хостинг), metaso (100/день бесплатно), tavily (1000/мес бесплатно), perplexity (AI-native), exa (AI-native)",
+        "Официальный API DeepSeek использует встроенный поиск. Сторонние подключения используют Bing.",
+      argsHint: "[fetch legacy|http|ollama|deepseek]",
     },
   },
   wizard: {
@@ -557,18 +557,15 @@ export const ru: TranslationSchema = {
       "web_search: Ключ API Brave Search отклонен — проверьте значение BRAVE_SEARCH_API_KEY или получите новый ключ на сайте https://brave.com/search/api/",
     braveRateLimit:
       "web_search: Превышен лимит запросов или месячная квота для Brave Search API — подождите или перейдите на платную версию на сайте https://brave.com/search/api/",
-    braveServerError:
-      "web_search: Ошибка сервера Brave Search ({status}) — попробуйте позже или выберите другой поисковик с помощью /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+    braveServerError: "web_search: Ошибка сервера Brave Search ({status}) — попробуйте позже",
     braveParseError:
       "web_search: Brave Search вернул неразборчивый ответ (HTTP {status}) — попробуйте позже",
     ollamaMissingKey:
       "web_search: Для Ollama требуется ключ API — задайте переменную среды OLLAMA_API_KEY или параметр `ollamaApiKey` в ~/.jupiter/config.json; получить ключ можно на https://ollama.com/settings/keys",
     ollamaUnauthorized:
       "web_search: Ключ API Ollama отклонён — проверьте OLLAMA_API_KEY или получите новый на https://ollama.com/settings/keys",
-    ollamaRateLimit:
-      "web_search: Ollama превысил лимит или квоту — подождите и повторите или выберите другой поисковик: /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
-    ollamaServerError:
-      "web_search: Ошибка сервера Ollama ({status}) ({url}) — попробуйте позже или выберите другой поисковик с помощью /search-engine bing|bing-intl|searxng|metaso|baidu|tavily|perplexity|exa|brave|ollama",
+    ollamaRateLimit: "web_search: Ollama превысил лимит или квоту — подождите и повторите",
+    ollamaServerError: "web_search: Ошибка сервера Ollama ({status}) ({url}) — попробуйте позже",
     ollamaParseError:
       "web_search: Ollama вернул неразборчивый ответ (HTTP {status}) ({url}) — попробуйте позже",
     fetchOllamaMissingKey:
@@ -586,16 +583,9 @@ export const ru: TranslationSchema = {
     ...EN.handlers,
     webSearchEngine: {
       ...EN.handlers.webSearchEngine,
-      usageBingIntl:
-        "  /search-engine bing-intl          использовать Bing International (www.bing.com, индексирует GitHub/Wikipedia/Stack Overflow)",
-      usageOllama:
-        "  /search-engine ollama              использовать облачный веб-поиск Ollama — задайте OLLAMA_API_KEY или ollamaApiKey в конфигурации; ключ на https://ollama.com/settings/keys",
-      usageBrave:
-        "  /search-engine brave               использует Brave Search API (независимый индекс, бесплатно 2000 запросов в месяц — установите BRAVE_SEARCH_API_KEY или braveApiKey в конфигурации; получить ключ можно на сайте https://brave.com/search/api/)",
-      switchedOllamaNote:
-        " Укажите OLLAMA_API_KEY или `ollamaApiKey` в файле конфигурации; получить ключ можно на https://ollama.com/settings/keys.",
-      switchedBraveNote:
-        " Укажите параметр BRAVE_SEARCH_API_KEY (или BRAVE_API_KEY) или `braveApiKey` в файле конфигурации; 2000 бесплатных запросов в месяц доступны по адресу https://brave.com/search/api/.",
+
+      automatic:
+        "Официальный API DeepSeek использует встроенный поиск. Сторонние подключения используют Bing.",
     },
   },
 };
